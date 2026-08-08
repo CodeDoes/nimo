@@ -13,7 +13,7 @@
 ## time: if a backend/model is usable we get the real model, else a clearly
 ## labeled runtime stub (`[stub] no model`). No `-d:` fork exists.
 
-import std/[os, json]
+import std/[os]
 import ./config, ./orchestrator, ./workspace, ./story, ./bootstrap, ./harness
 import ./session_manager
 import ./gpu

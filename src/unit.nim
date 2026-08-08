@@ -7,7 +7,7 @@
 
 import std/[strutils, os, json]
 import ./session_manager, ./pipeline, ./harness, ./gpu, ./rwkv/quant/cache, ./rwkv/state/cache, ./rwkv/model/header
-import ./program, ./engine, ./validate, ./config, ./model_evals, ./jules
+import ./program, ./engine, ./validate, ./config, ./model_evals, ./jules, ./session_branch
 import ./memory, ./fiaas
 
 type
@@ -727,6 +727,79 @@ proc evalMemory*(run: var seq[Check]) =
 
   removeDir(tmp)
 
+proc evalSessionBranching(run: var seq[Check]) =
+  let tmpDir = getCurrentDir() / "tmp_branch_test"
+  createDir(tmpDir)
+
+  var sb = newSessionBranch()
+  let bId = sb.addBranch("msg_0")
+
+  run.add(Check(name: "branching: addBranch creates branch with ID and parentId",
+                passed: bId.startsWith("branch_") and sb.getBranch(0).parentId == "msg_0"))
+
+  # Add a message to the branch
+  var m = Message(id: "m_0", parentId: "msg_0")
+  m.content.add(ContentPart(kind: ckText, text: "Alternative path"))
+  sb.addMessageToBranch(m)
+
+  run.add(Check(name: "branching: addMessageToBranch adds message to current branch",
+                passed: sb.getCurrentBranch().messages.len == 1 and
+                        sb.getCurrentBranch().messages[0].content[0].text == "Alternative path"))
+
+  # Switch branch
+  let bId2 = sb.addBranch("msg_1")
+  run.add(Check(name: "branching: switchBranch switches active branch",
+                passed: sb.switchBranch(bId) and sb.activeBranch == 0))
+
+  # Save and load branch
+  let branchFilePath = tmpDir / "test_branch.json"
+  sb.saveBranch(branchFilePath)
+
+  var sbLoaded = newSessionBranch()
+  let loaded = sbLoaded.loadBranch(branchFilePath)
+  run.add(Check(name: "branching: saveBranch and loadBranch round-trips branch and messages",
+                passed: loaded and sbLoaded.branches.len == 2 and
+                        sbLoaded.branches[0].messages.len == 1 and
+                        sbLoaded.branches[0].messages[0].content[0].text == "Alternative path"))
+
+  # Merge branch (SessionBranch signature)
+  var sess = newSession(tmpDir)
+  sess.id = "test_sess"
+  discard sess.addText("Original greeting", "") # will get ID msg_0
+
+  let mergeResult = sess.mergeBranch(sb, bId)
+  run.add(Check(name: "branching: mergeBranch into session appends messages with remapped parentId",
+                passed: sess.messages.len == 2 and
+                        sess.messages[1].parentId == "msg_0" and
+                        sess.messages[1].content[0].text == "Alternative path" and
+                        mergeResult.startsWith("Successfully merged")))
+
+  # Merge branch (File-based signature)
+  # Save branch into the session's workspace branches dir
+  let branchesDir = tmpDir / ".nimo" / "branches"
+  createDir(branchesDir)
+  let fileBranchId = "branch_file_test"
+  var fileSb = newSessionBranch()
+  fileSb.branches.add(Branch(
+    id: fileBranchId,
+    parentId: "msg_0",
+    timestamp: "now",
+    messages: @[m]
+  ))
+  fileSb.saveBranch(branchesDir / (fileBranchId & ".json"))
+
+  var sess2 = newSession(tmpDir)
+  discard sess2.addText("Base text", "") # gets ID msg_0
+
+  let mergeResultFile = sess2.mergeBranch(fileBranchId)
+  run.add(Check(name: "branching: mergeBranch file overload loads and merges",
+                passed: sess2.messages.len == 2 and
+                        sess2.messages[1].parentId == "msg_0" and
+                        sess2.messages[1].content[0].text == "Alternative path" and
+                        mergeResultFile.startsWith("Successfully merged")))
+
+  removeDir(tmpDir)
+
 # ----------------------------------------------------------------------
 # Runner
 # ----------------------------------------------------------------------
@@ -746,6 +819,7 @@ proc runAllEvals*(): int =
   evalModelEvals(run)
   evalJules(run)
   evalMemory(run)
+  evalSessionBranching(run)
 
   echo "\n=== nimo unit tests (stub, no model) ==="
   var passCount = 0
