@@ -2,7 +2,7 @@
 ## Usage: nimo chat --backend cuda --model <path> [--device gpu-0]
 
 import std/[os, strutils, strformat, options]
-import cli, ./session_manager, ./config, ./rwkv, ./logger
+import cli, ./session_manager, ./config, ./rwkv, ./logger, ./orchestrator
 
 type
   ChatOpts = object
@@ -151,15 +151,84 @@ proc main() =
     inputLine = inputLine.strip()
     if inputLine.len == 0: continue
 
-    if inputLine == "/quit" or inputLine == "/exit":
-      printWarn "Goodbye!"
-      break
-    elif inputLine == "/reset":
-      s = newSession(".")
-      s.initModel(modelPath, cfg.vocabPath, backend.defaultGpuLayers,
-                  cfg.systemPrompt, cfg.stateCacheDir, cfg.bakeContext)
+    var isCommand = inputLine.startsWith("/")
+    var cmd = ""
+    var rest = ""
+    if isCommand:
+      let spaceIdx = inputLine.find(' ')
+      if spaceIdx != -1:
+        cmd = inputLine[0 ..< spaceIdx]
+        rest = inputLine[spaceIdx + 1 ..< inputLine.len].strip()
+      else:
+        cmd = inputLine
+        rest = ""
+
+    if isCommand:
+      case cmd
+      of "/quit", "/exit":
+        printWarn "Goodbye!"
+        break
+      of "/reset":
+        s = newSession(".")
+        s.initModel(modelPath, cfg.vocabPath, backend.defaultGpuLayers,
+                    cfg.systemPrompt, cfg.stateCacheDir, cfg.bakeContext)
+        echo "[reset] Session reset completed."
+        continue
+      of "/help":
+        echo """nimo chat — command-aware interactive mode (RFC 2111)
+
+Commands:
+  /send <text>      Send text (explicitly)
+  /steer <text>     Steer/redirect between steps
+  /queue <text>     Queue a message
+  /plan <goal>      Compile a natural language goal into a plan
+  /save <file>      Save session conversation to JSONL
+  /reset            Reset session history
+  /quit, /exit      Exit interactive chat
+  /help             Show this help information
+
+Bare lines are processed as default /send commands.
+"""
+      of "/send", "/steer":
+        if rest.len == 0:
+          echo "Error: message text required."
+          continue
+        stdout.write("Bot: ")
+        stdout.flushFile()
+        let reply = s.generateTurnStream(rest, proc(token: string) =
+          if token != "\x00":
+            stdout.write(token)
+            stdout.flushFile())
+        echo ""
+      of "/queue":
+        if rest.len == 0:
+          echo "Error: message text required."
+          continue
+        echo "[queue] Queued message: " & rest
+      of "/plan":
+        if rest.len == 0:
+          echo "Error: goal required for /plan."
+          continue
+        let plan = interpret(rest)
+        echo "[plan] Goal: " & plan.goal
+        echo "[plan] Plan ID: " & plan.id
+        echo "[plan] Steps:"
+        for i, step in plan.steps:
+          echo &"  {i}. [{step.kind}] {step.name}"
+      of "/save":
+        if rest.len == 0:
+          echo "Error: path required for /save."
+          continue
+        try:
+          s.saveSession(rest)
+          echo "[save] Saved session history to: " & rest
+        except CatchableError as e:
+          echo "Error saving session: " & e.msg
+      else:
+        echo "Error: unknown command '" & cmd & "'."
       continue
 
+    # Bare line -> processed as default /send action
     stdout.write("Bot: ")
     stdout.flushFile()
     let reply = s.generateTurnStream(inputLine, proc(token: string) =

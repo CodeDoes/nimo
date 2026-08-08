@@ -1,7 +1,7 @@
 ## Session Branching for NIMO
 ## Implements RFC 1000: alternative conversation paths.
 
-import std/[json, strutils, os, times, strformat]
+import std/[json, strutils, os, times, strformat, tables]
 import ./session_manager, ./config
 
 type
@@ -76,6 +76,27 @@ proc saveBranch*(s: SessionBranch, path: string) =
     bj["id"] = %b.id
     bj["parentId"] = %b.parentId
     bj["timestamp"] = %b.timestamp
+    var msgs = newJArray()
+    for m in b.messages:
+      var mj = newJObject()
+      mj["id"] = %m.id
+      mj["parentId"] = %m.parentId
+      mj["timestamp"] = %m.timestamp
+      mj["role"] = %roleToStr(m.role)
+      mj["stopReason"] = %m.stopReason
+      var content = newJArray()
+      for part in m.content:
+        var p = newJObject()
+        p["type"] = %kindToStr(part.kind)
+        if part.text.len > 0: p["text"] = %part.text
+        if part.toolCallId.len > 0: p["toolCallId"] = %part.toolCallId
+        if part.toolName.len > 0: p["toolName"] = %part.toolName
+        if part.arguments.len > 0: p["arguments"] = %part.arguments
+        if part.reportKind.len > 0: p["reportKind"] = %part.reportKind
+        content.add(p)
+      mj["content"] = content
+      msgs.add(mj)
+    bj["messages"] = msgs
     branches.add(bj)
   j["branches"] = branches
   writeFile(path, $j)
@@ -95,15 +116,102 @@ proc loadBranch*(s: var SessionBranch, path: string): bool =
         timestamp: bj["timestamp"].str,
         messages: @[]
       )
+      if bj.hasKey("messages"):
+        for mj in bj["messages"]:
+          var m = Message()
+          m.id = mj["id"].str
+          m.parentId = mj["parentId"].str
+          m.timestamp = mj["timestamp"].str
+          let roleStr = mj["role"].str
+          m.role =
+            case roleStr
+            of "user": mrUser
+            of "assistant": mrAssistant
+            of "toolResult": mrToolResult
+            else: mrAssistant
+          m.stopReason = mj["stopReason"].str
+          if mj.hasKey("content"):
+            for c in mj["content"]:
+              var part = ContentPart()
+              let kindStr = c["type"].str
+              case kindStr
+              of "text": part.kind = ckText
+              of "thinking": part.kind = ckThinking
+              of "toolCall": part.kind = ckToolCall
+              of "toolResult": part.kind = ckToolResult
+              of "plan": part.kind = ckPlan
+              of "report": part.kind = ckReport
+              else: part.kind = ckText
+              if c.hasKey("text"): part.text = c["text"].str
+              if c.hasKey("toolCallId"): part.toolCallId = c["toolCallId"].str
+              if c.hasKey("toolName"): part.toolName = c["toolName"].str
+              if c.hasKey("arguments"): part.arguments = c["arguments"].str
+              if c.hasKey("reportKind"): part.reportKind = c["reportKind"].str
+              m.content.add(part)
+          b.messages.add(m)
       s.branches.add(b)
     return true
   except:
     return false
 
+proc mergeBranch*(s: var Session, sb: SessionBranch, branchId: string): string =
+  ## Merges a branch back into the main session.
+  ## Finds the branch by id in `sb`, validates that the branch parent message exists in `s`,
+  ## and appends all the branch's messages to `s.messages` with updated unique IDs if needed
+  ## to prevent ID collisions, keeping the parentId chain consistent.
+  var targetBranch: Branch = nil
+  for b in sb.branches:
+    if b.id == branchId:
+      targetBranch = b
+      break
+  if targetBranch == nil:
+    return "Branch not found: " & branchId
+
+  # Verify parentId exists in session messages
+  var parentExists = false
+  if targetBranch.parentId == "":
+    parentExists = true # branch from start of session
+  else:
+    for m in s.messages:
+      if m.id == targetBranch.parentId:
+        parentExists = true
+        break
+  if not parentExists:
+    return "Parent message " & targetBranch.parentId & " not found in session history."
+
+  # Merge messages
+  # To avoid ID collision with existing session messages, we can generate a new unique ID
+  # for each merged message and map the parentId chain accordingly.
+  var idMap = initTable[string, string]()
+  idMap[targetBranch.parentId] = targetBranch.parentId
+
+  var mergedCount = 0
+  for m in targetBranch.messages:
+    var newMsg = m
+    let oldId = m.id
+    let newId = "msg_" & $s.messages.len
+    newMsg.id = newId
+    idMap[oldId] = newId
+
+    # Remap parentId
+    if m.parentId.len > 0 and m.parentId in idMap:
+      newMsg.parentId = idMap[m.parentId]
+
+    s.messages.add(newMsg)
+    inc mergedCount
+
+  return &"Successfully merged {mergedCount} messages from branch {branchId}."
+
 proc mergeBranch*(s: var Session, branchId: string): string =
   ## Merges a branch back into the main session.
-  # TODO: implement merge logic
-  return "Branch merge not yet implemented"
+  ## Look up branch files from the default active workspace directory.
+  let branchFile = s.cwd / ".nimo" / "branches" / (branchId & ".json")
+  if not fileExists(branchFile):
+    return "Branch file not found: " & branchFile
+  var sb = newSessionBranch()
+  if not sb.loadBranch(branchFile):
+    return "Failed to load branch data from: " & branchFile
+  return s.mergeBranch(sb, branchId)
 
 proc formatBranchList*(s: SessionBranch): string =
   ## Formats branch list for display.
