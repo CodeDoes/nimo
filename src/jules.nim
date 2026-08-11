@@ -1,3 +1,4 @@
+{.hint[XDeclaredButNotUsed]: off.}
 ## jules — a small CLI for spawning and watching Jules coding agents.
 ##
 ## A friendlier, queue-oriented wrapper around the Jules API than the shell
@@ -371,7 +372,7 @@ proc lastActivityTime*(acts: JsonNode): string =
 # ---------------------------------------------------------------------------
 proc cmdCheck(req: RequestFn, maskedKey: string) =
   let body = req("GET", "/sources?pageSize=1", nil)
-  let j = parseOrErr(body)   # raises on error
+  discard parseOrErr(body)   # raises on error
   echo "✅ Jules API key valid (masked: " & maskedKey & ")"
 
 proc cmdSpawn(req: RequestFn, repo, prompt: string, createPr: bool) =
@@ -665,134 +666,134 @@ The API key comes from $JULES_API_KEY or .env (JULES_API_KEY=...) and is
 never printed. `spawn` records the job in ./.jules.json.
 """
 
-proc main() =
-  if paramCount() == 0:
-    echo Help
-    quit(0)
-  let cmd = paramStr(1)
-  if cmd in ["help", "--help", "-h"]:
-    echo Help
-    quit(0)
-
-  let key = resolveKey()
-  if key.len == 0:
-    stderr.writeLine("ERROR: JULES_API_KEY not found. Set it in .env or export it.")
-    quit(1)
-  let req = realRequest(key)
-  let masked = key[0 ..< min(4, key.len)] & "…" & key[max(0, key.len-4) .. ^1]
-
-  case cmd
-  of "check":
-    cmdCheck(req, masked)
-  of "spawn":
-    if paramCount() < 3:
-      echo "usage: jules spawn <repo> \"<prompt>\" [--pr]"
-      quit(1)
-    let repo = paramStr(2)
-    var prompt = ""
-    for i in 3 .. paramCount():
-      if paramStr(i) == "--pr": continue
-      if prompt.len > 0: prompt.add(" ")
-      prompt.add(paramStr(i))
-    var createPr = false
-    for i in 3 .. paramCount():
-      if paramStr(i) == "--pr": createPr = true
-    cmdSpawn(req, repo, prompt, createPr)
-  of "queue":
-    cmdQueue(req)
-  of "status":
-    if paramCount() < 2:
-      echo "usage: jules status <id>"; quit(1)
-    cmdStatus(req, paramStr(2))
-  of "watch":
-    var id = ""
-    var pollSec = 20
-    var i = 2
-    while i <= paramCount():
-      if paramStr(i) == "--interval" and i < paramCount():
-        pollSec = parseInt(paramStr(i+1)); inc i
-      elif not paramStr(i).startsWith("-"):
-        id = paramStr(i)
-      inc i
-    cmdWatch(req, id, pollSec)
-  of "supervise":
-    var pollSec = 30
-    var approve = false
-    var once = false
-    var i = 2
-    while i <= paramCount():
-      if paramStr(i) == "--interval" and i < paramCount():
-        pollSec = parseInt(paramStr(i+1)); inc i
-      elif paramStr(i) == "--approve": approve = true
-      elif paramStr(i) == "--once": once = true
-      inc i
-    cmdSupervise(req, pollSec, approve, once)
-  of "activities":
-    var id = ""
-    var limit = 30
-    var i = 2
-    while i <= paramCount():
-      if paramStr(i) == "--limit" and i < paramCount():
-        limit = parseInt(paramStr(i+1)); inc i
-      else: id = paramStr(i)
-      inc i
-    if id.len == 0:
-      echo "usage: jules activities <id>"; quit(1)
-    cmdActivities(req, id, limit)
-  of "prs":
-    let sessions = parseOrErr(req("GET", "/sessions?pageSize=20", nil)){"sessions"}
-    cmdPrs(req, sessions)
-  of "sessions":
-    let j = parseOrErr(req("GET", "/sessions?pageSize=20", nil))
-    echo sessionTable(j{"sessions"})
-  of "send":
-    if paramCount() < 3:
-      echo "usage: jules send <id> \"<message>\""; quit(1)
-    let id = paramStr(2)
-    var msg = ""
-    for i in 3 .. paramCount():
-      if msg.len > 0: msg.add(" ")
-      msg.add(paramStr(i))
-    let body = parseOrErr(req("POST", "/sessions/" & id & ":sendMessage",
-                              %*{"prompt": msg}))
-    echo "sent. poll with: jules activities " & id
-  of "approve":
-    if paramCount() < 2:
-      echo "usage: jules approve <id>"; quit(1)
-    discard parseOrErr(req("POST", "/sessions/" & paramStr(2) & ":approvePlan", nil))
-    echo "plan approved for " & paramStr(2)
-  of "prune":
-    var allBad = false
-    for i in 2 .. paramCount():
-      if paramStr(i) == "--all": allBad = true
-    cmdPrune(allBad)
-  of "archive-all":
-    var limit = 100
-    var i = 2
-    while i <= paramCount():
-      if paramStr(i) == "--limit" and i < paramCount():
-        limit = parseInt(paramStr(i+1)); inc i
-      inc i
-    var token = ""
-    var archived = 0
-    while true:
-      let pageUrl = "/sessions?pageSize=" & $limit &
-                    (if token.len > 0: "&pageToken=" & token else: "")
-      let page = parseOrErr(req("GET", pageUrl, nil))
-      for s in page{"sessions"}:
-        if s.kind != JObject: continue
-        let sid = s{"id"}.getStr("")
-        if s{"archived"}.getBool(false): continue
-        discard req("POST", "/sessions/" & sid & ":archive", nil)
-        echo "  archived " & sid
-        inc archived
-      token = page{"nextPageToken"}.getStr("")
-      if token.len == 0: break
-    echo "done: " & $archived & " archived"
-  else:
-    echo "unknown command: " & cmd & "\n"
-    echo Help
-    quit(1)
-
 when isMainModule:
+  proc main() =
+    if paramCount() == 0:
+      echo Help
+      quit(0)
+    let cmd = paramStr(1)
+    if cmd in ["help", "--help", "-h"]:
+      echo Help
+      quit(0)
+
+    let key = resolveKey()
+    if key.len == 0:
+      stderr.writeLine("ERROR: JULES_API_KEY not found. Set it in .env or export it.")
+      quit(1)
+    let req = realRequest(key)
+    let masked = key[0 ..< min(4, key.len)] & "…" & key[max(0, key.len-4) .. ^1]
+
+    case cmd
+    of "check":
+      cmdCheck(req, masked)
+    of "spawn":
+      if paramCount() < 3:
+        echo "usage: jules spawn <repo> \"<prompt>\" [--pr]"
+        quit(1)
+      let repo = paramStr(2)
+      var prompt = ""
+      for i in 3 .. paramCount():
+        if paramStr(i) == "--pr": continue
+        if prompt.len > 0: prompt.add(" ")
+        prompt.add(paramStr(i))
+      var createPr = false
+      for i in 3 .. paramCount():
+        if paramStr(i) == "--pr": createPr = true
+      cmdSpawn(req, repo, prompt, createPr)
+    of "queue":
+      cmdQueue(req)
+    of "status":
+      if paramCount() < 2:
+        echo "usage: jules status <id>"; quit(1)
+      cmdStatus(req, paramStr(2))
+    of "watch":
+      var id = ""
+      var pollSec = 20
+      var i = 2
+      while i <= paramCount():
+        if paramStr(i) == "--interval" and i < paramCount():
+          pollSec = parseInt(paramStr(i+1)); inc i
+        elif not paramStr(i).startsWith("-"):
+          id = paramStr(i)
+        inc i
+      cmdWatch(req, id, pollSec)
+    of "supervise":
+      var pollSec = 30
+      var approve = false
+      var once = false
+      var i = 2
+      while i <= paramCount():
+        if paramStr(i) == "--interval" and i < paramCount():
+          pollSec = parseInt(paramStr(i+1)); inc i
+        elif paramStr(i) == "--approve": approve = true
+        elif paramStr(i) == "--once": once = true
+        inc i
+      cmdSupervise(req, pollSec, approve, once)
+    of "activities":
+      var id = ""
+      var limit = 30
+      var i = 2
+      while i <= paramCount():
+        if paramStr(i) == "--limit" and i < paramCount():
+          limit = parseInt(paramStr(i+1)); inc i
+        else: id = paramStr(i)
+        inc i
+      if id.len == 0:
+        echo "usage: jules activities <id>"; quit(1)
+      cmdActivities(req, id, limit)
+    of "prs":
+      let sessions = parseOrErr(req("GET", "/sessions?pageSize=20", nil)){"sessions"}
+      cmdPrs(req, sessions)
+    of "sessions":
+      let j = parseOrErr(req("GET", "/sessions?pageSize=20", nil))
+      echo sessionTable(j{"sessions"})
+    of "send":
+      if paramCount() < 3:
+        echo "usage: jules send <id> \"<message>\""; quit(1)
+      let id = paramStr(2)
+      var msg = ""
+      for i in 3 .. paramCount():
+        if msg.len > 0: msg.add(" ")
+        msg.add(paramStr(i))
+      discard parseOrErr(req("POST", "/sessions/" & id & ":sendMessage",
+                             %*{"prompt": msg}))
+      echo "sent. poll with: jules activities " & id
+    of "approve":
+      if paramCount() < 2:
+        echo "usage: jules approve <id>"; quit(1)
+      discard parseOrErr(req("POST", "/sessions/" & paramStr(2) & ":approvePlan", nil))
+      echo "plan approved for " & paramStr(2)
+    of "prune":
+      var allBad = false
+      for i in 2 .. paramCount():
+        if paramStr(i) == "--all": allBad = true
+      cmdPrune(allBad)
+    of "archive-all":
+      var limit = 100
+      var i = 2
+      while i <= paramCount():
+        if paramStr(i) == "--limit" and i < paramCount():
+          limit = parseInt(paramStr(i+1)); inc i
+        inc i
+      var token = ""
+      var archived = 0
+      while true:
+        let pageUrl = "/sessions?pageSize=" & $limit &
+                      (if token.len > 0: "&pageToken=" & token else: "")
+        let page = parseOrErr(req("GET", pageUrl, nil))
+        for s in page{"sessions"}:
+          if s.kind != JObject: continue
+          let sid = s{"id"}.getStr("")
+          if s{"archived"}.getBool(false): continue
+          discard req("POST", "/sessions/" & sid & ":archive", nil)
+          echo "  archived " & sid
+          inc archived
+        token = page{"nextPageToken"}.getStr("")
+        if token.len == 0: break
+      echo "done: " & $archived & " archived"
+    else:
+      echo "unknown command: " & cmd & "\n"
+      echo Help
+      quit(1)
+
   main()

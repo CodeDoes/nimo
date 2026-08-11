@@ -88,6 +88,8 @@ proc main() =
   var args = newSeq[string]()
   for i in 1 .. paramCount():
     args.add(paramStr(i))
+  if args.len > 0 and args[0] == "--":
+    args = args[1 .. args.high]
   let opts = parseArgs(args)
 
   let modelPath = resolveModelPath(opts.modelPath)

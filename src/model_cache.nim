@@ -1,3 +1,4 @@
+{.warning[Deprecated]: off.}
 ## model_cache.nim — "raw -> quantize -> cache".
 ##
 ## Content-addressed, idempotent cache of quantized model artifacts.

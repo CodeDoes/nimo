@@ -1,3 +1,4 @@
+{.warning[Deprecated]: off.}
 ## rwkv/quant/cache.nim — Quant cache manager.
 ##
 ## Content-addressed, idempotent cache of quantized model artifacts.

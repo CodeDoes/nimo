@@ -441,75 +441,81 @@ proc runHarnessCli*(cfg: NimoConfig, cwd: string = ".",
     setForegroundColor(fgDefault)
 
 ## ---- CLI entry point (main) ----
-proc main() =
-  # The harness owns ONLY its own arg parse + bootstrapSession + run loop (the
-  # engine chat for this session), per Phase 0 item 4. It no longer re-dispatches
-  # generate/bake via execCmd — those are separate binaries with their own
-  # args + bootstrap. Backend choice is an explicit --backend flag (like
-  # generate.nim), never an env precedence chain.
-  var cfg = loadConfig()
-  var opts = HarnessOpts()
-  var positional: seq[string]
-  var i = 1
-  while i <= paramCount():
-    let a = paramStr(i)
-    if a == "--backend" and i < paramCount():
-      inc i
-      try:
-        cfg.backend = parseBackendKind(paramStr(i))
-        cfg.backendSet = true
-      except ValueError:
-        echo "Error: unknown backend '" & paramStr(i) & "' (expected cuda|vulkan)"
-        quit(1)
-    elif a == "--model" and i < paramCount():
-      inc i; cfg.modelPath = paramStr(i)
-    elif a == "--vocab" and i < paramCount():
-      inc i; cfg.vocabPath = paramStr(i)
-    elif a == "--smoke":
-      opts.smoke = true
-    elif a == "-p" and i < paramCount():
-      inc i; opts.prompt = paramStr(i); opts.oneShot = true
-    elif a == "-s" and i < paramCount():
-      inc i; opts.sessionFile = paramStr(i)
-    elif a == "-w" and i < paramCount():
-      inc i; opts.workspace = paramStr(i)
-    elif a == "--prompt" and i < paramCount():
-      inc i; opts.prompt = paramStr(i); opts.oneShot = true
-    elif a == "--script-replies" and i < paramCount():
-      inc i; cfg.scriptReplies = paramStr(i)
-    elif a == "--seed" and i < paramCount():
-      inc i
-      try: cfg.seed = parseInt(paramStr(i))
-      except ValueError:
-        echo "Error: invalid --seed value (expected integer)"
-        quit(1)
-    elif a == "--max-tokens" and i < paramCount():
-      inc i
-      try: opts.maxTokens = parseInt(paramStr(i))
-      except ValueError:
-        echo "Error: invalid --max-tokens value"
-        quit(1)
-    elif a.startsWith("--"):
-      echo "Error: unknown option '" & a & "'"
-      quit(1)
-    else:
-      positional.add(a)
-    inc i
-  # No bare text may be pushed into the session. A positional arg is only ever
-  # a model/vocab FILE path (legacy); anything else is almost certainly a
-  # mistyped message, and silently swallowing it as a model path drops the
-  # text. Initial messages must be explicit via -p/--prompt.
-  if positional.len > 0 and not fileExists(positional[0]) and not dirExists(positional[0]):
-    echo "Error: unrecognized positional '" & positional[0] & "'."
-    echo ""
-    echo "To send a message into the session, use explicitly:"
-    echo "  nimo harness -p \"<message>\"   (or --prompt)"
-    echo "To pick a model file:"
-    echo "  nimo harness --model <path> [--vocab <path>]"
-    quit(1)
-  if positional.len > 0: cfg.modelPath = positional[0]
-  if positional.len > 1: cfg.vocabPath = positional[1]
-  runHarnessCli(cfg, getCurrentDir(), opts)
-
 when isMainModule:
+  proc main() =
+    # The harness owns ONLY its own arg parse + bootstrapSession + run loop (the
+    # engine chat for this session), per Phase 0 item 4. It no longer re-dispatches
+    # generate/bake via execCmd — those are separate binaries with their own
+    # args + bootstrap. Backend choice is an explicit --backend flag (like
+    # generate.nim), never an env precedence chain.
+    var args = newSeq[string]()
+    for i in 1 .. paramCount():
+      args.add(paramStr(i))
+    if args.len > 0 and args[0] == "--":
+      args = args[1 .. args.high]
+
+    var cfg = loadConfig()
+    var opts = HarnessOpts()
+    var positional: seq[string]
+    var i = 0
+    while i < args.len:
+      let a = args[i]
+      if a == "--backend" and i + 1 < args.len:
+        inc i
+        try:
+          cfg.backend = parseBackendKind(args[i])
+          cfg.backendSet = true
+        except ValueError:
+          echo "Error: unknown backend '" & args[i] & "' (expected cuda|vulkan)"
+          quit(1)
+      elif a == "--model" and i + 1 < args.len:
+        inc i; cfg.modelPath = args[i]
+      elif a == "--vocab" and i + 1 < args.len:
+        inc i; cfg.vocabPath = args[i]
+      elif a == "--smoke":
+        opts.smoke = true
+      elif a == "-p" and i + 1 < args.len:
+        inc i; opts.prompt = args[i]; opts.oneShot = true
+      elif a == "-s" and i + 1 < args.len:
+        inc i; opts.sessionFile = args[i]
+      elif a == "-w" and i + 1 < args.len:
+        inc i; opts.workspace = args[i]
+      elif a == "--prompt" and i + 1 < args.len:
+        inc i; opts.prompt = args[i]; opts.oneShot = true
+      elif a == "--script-replies" and i + 1 < args.len:
+        inc i; cfg.scriptReplies = args[i]
+      elif a == "--seed" and i + 1 < args.len:
+        inc i
+        try: cfg.seed = parseInt(args[i])
+        except ValueError:
+          echo "Error: invalid --seed value (expected integer)"
+          quit(1)
+      elif a == "--max-tokens" and i + 1 < args.len:
+        inc i
+        try: opts.maxTokens = parseInt(args[i])
+        except ValueError:
+          echo "Error: invalid --max-tokens value"
+          quit(1)
+      elif a.startsWith("--"):
+        echo "Error: unknown option '" & a & "'"
+        quit(1)
+      else:
+        positional.add(a)
+      inc i
+    # No bare text may be pushed into the session. A positional arg is only ever
+    # a model/vocab FILE path (legacy); anything else is almost certainly a
+    # mistyped message, and silently swallowing it as a model path drops the
+    # text. Initial messages must be explicit via -p/--prompt.
+    if positional.len > 0 and not fileExists(positional[0]) and not dirExists(positional[0]):
+      echo "Error: unrecognized positional '" & positional[0] & "'."
+      echo ""
+      echo "To send a message into the session, use explicitly:"
+      echo "  nimo harness -p \"<message>\"   (or --prompt)"
+      echo "To pick a model file:"
+      echo "  nimo harness --model <path> [--vocab <path>]"
+      quit(1)
+    if positional.len > 0: cfg.modelPath = positional[0]
+    if positional.len > 1: cfg.vocabPath = positional[1]
+    runHarnessCli(cfg, getCurrentDir(), opts)
+
   main()
