@@ -1,3 +1,4 @@
+{.warning[Deprecated]: off.}
 ## rwkv/state/cache.nim — State cache manager.
 ##
 ## RFC 8000 state baking: pre-compute the model state for a fixed context

@@ -283,17 +283,23 @@ proc cmdStory(ctx: var ReplContext, tokens: seq[string]): int =
 # main
 # ---------------------------------------------------------------------------
 when isMainModule:
+  var args = newSeq[string]()
+  for i in 1 .. paramCount():
+    args.add(paramStr(i))
+  if args.len > 0 and args[0] == "--":
+    args = args[1 .. args.high]
+
   var cfg = loadConfig()
-  var i = 1
-  while i <= paramCount():
-    let a = paramStr(i)
-    if a == "--backend" and i < paramCount():
+  var i = 0
+  while i < args.len:
+    let a = args[i]
+    if a == "--backend" and i + 1 < args.len:
       inc i
       try:
-        cfg.backend = parseBackendKind(paramStr(i))
+        cfg.backend = parseBackendKind(args[i])
         cfg.backendSet = true
       except ValueError:
-        echo "Error: unknown backend '" & paramStr(i) & "' (cuda|vulkan)"
+        echo "Error: unknown backend '" & args[i] & "' (cuda|vulkan)"
         quit(1)
     elif a in ["--help", "-h"]:
       cmdHelp()
