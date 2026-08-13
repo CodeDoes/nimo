@@ -229,7 +229,8 @@ proc runHarnessTurn*(s: var Session, userMsg: string,
                      maxIterations: int = MaxToolIterations,
                      maxTokens: int = 200,
                      sink: TokenSink = nil,
-                     generateStream: GenerateStreamFn = nil): HarnessTurn =
+                     generateStream: GenerateStreamFn = nil,
+                     interrupt: InterruptCheck = nil): HarnessTurn =
   ## Runs one full user turn through the orchestrator + engine:
   ## recordTurnStart -> interpret -> addPlan -> engine.run -> addReport.
   ## `generate` is the model-generation seam (injected, not stored on the
@@ -250,7 +251,7 @@ proc runHarnessTurn*(s: var Session, userMsg: string,
     sinkText.add(t)
     if sink != nil:
       sink(t)
-  let r = plan.run(generate, sink = collector, interrupt = nil,
+  let r = plan.run(generate, sink = collector, interrupt = interrupt,
                    maxSteps = maxIterations, generateStream = generateStream)
   result.iterations = r.stepsRun
   result.aborted = r.aborted
