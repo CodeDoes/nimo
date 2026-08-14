@@ -196,18 +196,17 @@ proc workspaceStatus*(ws: Workspace) =
         inc count
     echo "  " & dir & "/ (" & $count & " items)"
 
-proc initWorkspace*(name: string, baseDir: string = DefaultWorkspaceDir, setActive: bool = false): Workspace =
-  ## Creates and optionally activates a workspace.
-  let ws = newWorkspace(name, baseDir)
-  if setActive:
-    # setDefaultWorkspace(ws.path)  # TODO: implement
-    discard
-  return ws
-
 proc setDefaultWorkspace*(path: string) =
   ## Sets the default workspace for the current directory.
   let rcPath = getCurrentDir() / ".nimo-workspace"
   writeFile(rcPath, path)
+
+proc initWorkspace*(name: string, baseDir: string = DefaultWorkspaceDir, setActive: bool = false): Workspace =
+  ## Creates and optionally activates a workspace.
+  let ws = newWorkspace(name, baseDir)
+  if setActive:
+    setDefaultWorkspace(ws.path)
+  return ws
 
 proc getDefaultWorkspace*(): string =
   ## Gets the default workspace for the current directory.

@@ -36,9 +36,10 @@ devenv shell nimo-unit
 devenv shell scripts/smoke_test.sh
 ```
 
-### Create Plan from Goal
+### Create and Run Plan from Goal
 ```bash
 devenv shell nimo-new "write a poem about roses"
+devenv shell nimo-run .nimo/programs/plan_*.json
 ```
 
 ### One-shot prompt (user -> agent cycle -> exit)

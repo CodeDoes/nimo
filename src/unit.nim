@@ -6,7 +6,9 @@
 ##   3. Session logging - is the JSONL message tree (user -> tool_call -> tool_result -> text) well-formed?
 
 import std/[strutils, os, json]
-import ./session_manager, ./pipeline, ./harness, ./gpu, ./rwkv/quant/cache, ./rwkv/state/cache, ./rwkv/model/header
+import std/tables
+import ./session_manager, ./session_branch, ./workspace, ./report, ./pipeline, ./harness, ./gpu
+import ./rwkv/quant/cache, ./rwkv/state/cache, ./rwkv/model/header
 import ./program, ./engine, ./validate, ./config, ./model_evals, ./jules
 import ./memory, ./fiaas
 
@@ -728,6 +730,57 @@ proc evalMemory*(run: var seq[Check]) =
   removeDir(tmp)
 
 # ----------------------------------------------------------------------
+# Eval 20: mergeBranch, initWorkspace, generateSessionReport branchCount
+# ----------------------------------------------------------------------
+proc evalNewFeatures*(run: var seq[Check]) =
+  # Test mergeBranch in session_branch
+  var sess = newSession(".")
+  discard addText(sess, "Main turn 1", "")
+
+  var sb = newSessionBranch()
+  let branchId = sb.addBranch(sess.messages[0].id)
+  let bMsg = Message(
+    id: "b_msg_0",
+    parentId: sess.messages[0].id,
+    timestamp: nowStr(),
+    role: mrAssistant,
+    content: @[ContentPart(kind: ckText, text: "Branch message text")],
+    stopReason: "stop"
+  )
+  sb.addMessageToBranch(bMsg)
+
+  let mergeRes = mergeBranch(sess, sb, branchId)
+  run.add(Check(name: "mergeBranch merges messages and re-chains parentId",
+                passed: mergeRes.contains("Successfully merged") and
+                        sess.messages.len == 2 and
+                        sess.messages[1].parentId == sess.messages[0].id and
+                        sess.messages[1].content[0].text == "Branch message text",
+                detail: mergeRes))
+
+  # Test initWorkspace setActive
+  let tmpWs = getTempDir() / "nimo_ws_test"
+  removeDir(tmpWs); createDir(tmpWs)
+  let prevRc = getCurrentDir() / ".nimo-workspace"
+  let backupRc = if fileExists(prevRc): readFile(prevRc) else: ""
+
+  let ws = initWorkspace("test_ws", tmpWs, setActive = true)
+  run.add(Check(name: "initWorkspace sets default workspace when setActive is true",
+                passed: getDefaultWorkspace() == ws.path,
+                detail: ws.path))
+
+  if backupRc.len > 0:
+    writeFile(prevRc, backupRc)
+  else:
+    removeFile(prevRc)
+  removeDir(tmpWs)
+
+  # Test generateSessionReport branchCount
+  let rep = generateSessionReport(sess, branchCount = 3)
+  run.add(Check(name: "generateSessionReport metadata records correct branchCount",
+                passed: rep.metadata.contains("branchCount") and rep.metadata["branchCount"] == "3",
+                detail: "branchCount=" & rep.metadata.getOrDefault("branchCount", "")))
+
+# ----------------------------------------------------------------------
 # Runner
 # ----------------------------------------------------------------------
 proc runAllEvals*(): int =
@@ -746,6 +799,7 @@ proc runAllEvals*(): int =
   evalModelEvals(run)
   evalJules(run)
   evalMemory(run)
+  evalNewFeatures(run)
 
   echo "\n=== nimo unit tests (stub, no model) ==="
   var passCount = 0

@@ -3,7 +3,7 @@
 ## Current State
 - **Baseline: `v0.9.0`** — solid working app
 - **Multi-turn**: 3+ turns verified (user remembered, haiku generated)
-- **Tests**: 102/102 unit pass (was 103/103 — the offline-only `ensureQuantized` check was dropped)
+- **Tests**: 105/105 unit pass
 - **L1 CLI (runtime stub)**: 19/19 pass
 - **Backend**: CUDA on RTX 2050 (real) / runtime `[stub]` for no-GPU/CI
 - **Dev workflow**: devenv shell nimo-* commands
@@ -67,7 +67,8 @@ The future is bright.
 
 ## Known Issues
 - [x] State cache corruption self-heals (NaN guard re-bakes); capped at 512 MB (was: corrupt across runs, clear manually)
-- [ ] `nimo run` uses stub generator
+- [x] `nimo run` bootstraps model session (falls back to stub offline)
+- [x] Session branch merging (`mergeBranch` with message re-chaining)
 - [x] nimo dispatcher now preserves quoted args (was: shell-split `--prompt "Say OK."` into `Say`+`OK.`)
 - [x] Unified Protocol REPL (RFC 2110): `nimo repl` = send/queue/steer, planner, ws, session, story chapter/wiki, cuda, state — same bootstrap + runHarnessTurn seam as chat
 - [ ] RFC 2111: unify `chat` + `repl` into a single command-aware interactive (`/send /steer /queue /plan`); plan DSL ≡ command DSL
