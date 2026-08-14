@@ -2,7 +2,7 @@
 ## Generates reports from sessions, pipelines, and workspaces.
 
 import std/[json, strutils, os, times, tables, strformat]
-import ./session_manager, ./workspace, ./story
+import ./session_manager, ./workspace
 
 type
   ReportType* = enum
@@ -32,11 +32,12 @@ proc addMetadata*(r: var Report, key: string, value: string) =
 proc addRelatedItem*(r: var Report, itemId: string) =
   r.relatedItems.add(itemId)
 
-proc generateSessionReport*(session: Session): Report =
+proc generateSessionReport*(session: Session, branchCount: int = 0): Report =
   ## Generates a report from a session.
   result = newReport(rtSession, "Session Report: " & session.id)
   result.addMetadata("messageCount", $session.messages.len)
-  result.addMetadata("branchCount", "0")  # TODO: count branches
+  let count = if branchCount > 0: branchCount else: session.branches.len
+  result.addMetadata("branchCount", $count)
   
   var content = "## Session Report\n\n"
   content.add("**Session ID:** " & session.id & "\n")
@@ -135,9 +136,9 @@ proc loadReport*(path: string): Report =
 
 proc formatReport*(r: Report): string =
   ## Formats report for display.
-  var result = "=== " & r.title & " ===\n"
-  result.add(&"\nType: {r.reportType}\n")
-  result.add(&"ID: {r.id}\n")
-  result.add(&"Timestamp: {r.timestamp}\n")
-  result.add("\n" & r.content)
-  return result
+  var res = "=== " & r.title & " ===\n"
+  res.add(&"\nType: {r.reportType}\n")
+  res.add(&"ID: {r.id}\n")
+  res.add(&"Timestamp: {r.timestamp}\n")
+  res.add("\n" & r.content)
+  return res

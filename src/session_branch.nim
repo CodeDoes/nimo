@@ -1,8 +1,8 @@
 ## Session Branching for NIMO
 ## Implements RFC 1000: alternative conversation paths.
 
-import std/[json, strutils, os, times, strformat]
-import ./session_manager, ./config
+import std/[json, os, times, strformat]
+import ./session_manager
 
 type
   Branch* = ref object
@@ -100,21 +100,48 @@ proc loadBranch*(s: var SessionBranch, path: string): bool =
   except:
     return false
 
+proc mergeBranch*(s: var Session, sb: SessionBranch, branchId: string): string =
+  ## Merges a branch from SessionBranch back into the main session with ID-mapped parentId chaining.
+  var targetBranch: Branch = nil
+  for b in sb.branches:
+    if b.id == branchId:
+      targetBranch = b
+      break
+  if targetBranch == nil:
+    return "Error: Branch not found: " & branchId
+  if targetBranch.messages.len == 0:
+    return "Branch " & branchId & " has no messages to merge"
+
+  var lastParentId = targetBranch.parentId
+  if lastParentId.len == 0 and s.messages.len > 0:
+    lastParentId = s.messages[^1].id
+
+  var mergedCount = 0
+  for origMsg in targetBranch.messages:
+    var msg = origMsg
+    let newMsgId = "msg_" & $s.messages.len
+    msg.id = newMsgId
+    msg.parentId = lastParentId
+    s.messages.add(msg)
+    lastParentId = newMsgId
+    inc mergedCount
+
+  return &"Successfully merged branch {branchId} ({mergedCount} messages)"
+
 proc mergeBranch*(s: var Session, branchId: string): string =
   ## Merges a branch back into the main session.
-  # TODO: implement merge logic
-  return "Branch merge not yet implemented"
+  return "Error: SessionBranch manager required to merge branch " & branchId
 
 proc formatBranchList*(s: SessionBranch): string =
   ## Formats branch list for display.
-  var result = "Branches:\n"
+  var res = "Branches:\n"
   if s.branches.len == 0:
-    result.add("  (no branches)")
+    res.add("  (no branches)")
   else:
     for i in 0 ..< s.branches.len:
       let marker = if i == s.activeBranch: ">" else: " "
-      result.add(&"  {marker} {s.branches[i].id}\n")
-      result.add(&"     Parent: {s.branches[i].parentId}\n")
-      result.add(&"     Time: {s.branches[i].timestamp}\n")
-      result.add(&"     Messages: {s.branches[i].messages.len}\n")
-  return result
+      res.add(&"  {marker} {s.branches[i].id}\n")
+      res.add(&"     Parent: {s.branches[i].parentId}\n")
+      res.add(&"     Time: {s.branches[i].timestamp}\n")
+      res.add(&"     Messages: {s.branches[i].messages.len}\n")
+  return res
