@@ -324,7 +324,10 @@ Example:
 
 
 proc main() =
-  let args = commandLineParams()
+  var rawArgs = commandLineParams()
+  if rawArgs.len > 0 and rawArgs[0] == "--":
+    rawArgs = rawArgs[1 ..< rawArgs.len]
+  let args = rawArgs
   if args.len == 0:
     echo """nimo -- RWKV inference CLI
 

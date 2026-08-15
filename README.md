@@ -4,59 +4,45 @@ Deterministic harness wrapping non-deterministic LLM inference. Sessions follow 
 
 ## Quick Start
 
+The main interactive entry point is **`nimo harness`**, which runs the deterministic agent loop wrapping RWKV-7 local inference.
+
 ```bash
 # Enter dev environment
-devenv shell
-
-# Build
-nimble build
-
-# Run the interactive agent (multi-turn conversation)
-./bin/nimo harness
-
-# Generate text
-./bin/nimo generate --prompt "Hello"
-
-# Health check
-./bin/nimo doctor
-
-# Run tests
-./bin/nimo unit
-```
-
-### First-time setup
-
-```bash
-# Clone and enter dev environment
-git clone <repo>
-cd nimo
 devenv shell
 
 # Build binaries
 nimble build
 
-# Verify GPU is working
+# Verify environment & GPU health
 ./bin/nimo doctor
 
-# Try the harness
+# Run the interactive agent harness (multi-turn conversation)
 ./bin/nimo harness
+
+# Single-shot generate
+./bin/nimo generate --backend cuda --prompt "Hello"
+
+# Run test suite (102/102 offline unit tests)
+./bin/nimo unit
 ```
 
-### Using `nimo` without `./bin/` prefix
+### PATH Setup & Invocation Options
 
-The quick start uses `./bin/nimo` — that works from inside the repo. To use
-plain `nimo` from any directory, pick one:
+To run `nimo` from any directory or via `nimble run`:
 
 ```bash
-# Option A: add this repo's bin/ to your PATH (add to ~/.bashrc / ~/.zshrc)
-export PATH="$PATH:/path/to/nimo/bin"
+# Option 1: Use the repo wrapper shim directly from project root
+./bin/nimo harness
 
-# Option B: symlink into an existing bin dir that's already on PATH
-ln -s /path/to/nimo/bin/nimo ~/.local/bin/nimo   # (make sure ~/.local/bin is on PATH)
+# Option 2: Add this repo's bin/ to your PATH (~/.bashrc or ~/.zshrc)
+export PATH="$PATH:/path/to/nimo/bin"
+nimo harness
+
+# Option 3: Run via nimble
+nimble run nimo harness
 ```
 
-`bin/nimo` is a wrapper that finds the repo, sets the library path, and runs
-`build/nimo`. Verify with: `nimo --help`.
+`bin/nimo` is a wrapper that locates the repo, sets required library paths (`librwkv.so`), and executes `build/nimo`.
 
 ## Features
 

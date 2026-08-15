@@ -3,11 +3,11 @@
 ## Current State
 - **Baseline: `v0.9.0`** — solid working app
 - **Multi-turn**: 3+ turns verified (user remembered, haiku generated)
-- **Tests**: 102/102 unit pass (was 103/103 — the offline-only `ensureQuantized` check was dropped)
-- **L1 CLI (runtime stub)**: 19/19 pass
+- **Tests**: 102/102 unit pass
+- **CLI Dispatcher**: Leading `--` stripping supported; `./bin/nimo` shim provided for direct PATH execution.
+- **Compiler Warnings**: Clean build without deprecated `sha1` warnings.
 - **Backend**: CUDA on RTX 2050 (real) / runtime `[stub]` for no-GPU/CI
-- **Dev workflow**: devenv shell nimo-* commands
-- **UX**: clean startup — no ggml_cuda_init chatter; `nimble build`/`unit`/`doctor` green
+- **UX**: `nimo harness` prominent in docs; `nimble build`/`unit`/`doctor` green
 
 ## Done — runtime stub replaces compile-time flags
 Directive complete: no `-d:harnessOffline` anywhere. Real-vs-stub is a **runtime**
