@@ -11,29 +11,30 @@ devenv shell
 
 ### Interactive Agent
 ```bash
-devenv shell nimo-harness
+./bin/nimo harness
+# or inside devenv shell:
+nimble run nimo harness
 ```
 
 ### Generate Text
 ```bash
-devenv shell nimo-generate -- --prompt "Hello" --max-length 10
+./bin/nimo generate --backend cuda --prompt "Hello" --max-length 10
 ```
 
 ### Health Check
 ```bash
-devenv shell nimo-doctor
+./bin/nimo doctor
 ```
 
 ### Run Tests
 ```bash
-# L0 (in-process unit) + L1 (CLI integration, scripted model) — fast, offline
-devenv shell nimo-test
+# Offline unit test suite (102/102 tests)
+./bin/nimo unit
+# or
+nimble unit
 
-# L0 only
-devenv shell nimo-unit
-
-# L2: real-model smoke (GPU)
-devenv shell scripts/smoke_test.sh
+# L2: real-model smoke check (GPU required)
+scripts/smoke_test.sh
 ```
 
 ### Create Plan from Goal
