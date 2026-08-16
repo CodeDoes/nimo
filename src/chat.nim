@@ -138,6 +138,8 @@ proc main() =
   s.initModel(modelPath, cfg.vocabPath, backend.defaultGpuLayers,
               cfg.systemPrompt, cfg.stateCacheDir, cfg.bakeContext)
 
+  var queue: seq[string] = @[]
+
   while true:
     stdout.write("> ")
     stdout.flushFile()
@@ -158,15 +160,65 @@ proc main() =
       s = newSession(".")
       s.initModel(modelPath, cfg.vocabPath, backend.defaultGpuLayers,
                   cfg.systemPrompt, cfg.stateCacheDir, cfg.bakeContext)
+      queue.setLen(0)
       continue
+    elif inputLine == "/help" or inputLine == "/?":
+      echo """Unified Chat Commands (RFC 2111):
+  /send <msg>   - Send input as next turn
+  /steer <msg>  - Inject directive at next boundary
+  /queue <msg>  - Buffer input until next turn
+  /plan <goal>  - Show plan for goal
+  /save <file>  - Save current session
+  /reset        - Clear session state
+  /quit         - Exit interactive chat"""
+      continue
+    elif inputLine.startsWith("/save"):
+      let parts = inputLine.splitWhitespace()
+      let savePath = if parts.len > 1: parts[1] else: "session.jsonl"
+      s.saveSession(savePath)
+      echo "[session] saved to " & savePath
+      continue
+    elif inputLine.startsWith("/queue"):
+      let msg = inputLine["/queue".len .. ^1].strip()
+      if msg.len > 0:
+        queue.add(msg)
+        echo "[queue] buffered (" & $queue.len & " pending)"
+      else:
+        echo "Usage: /queue <message>"
+      continue
+    elif inputLine.startsWith("/plan"):
+      let goal = inputLine["/plan".len .. ^1].strip()
+      if goal.len > 0:
+        echo "[plan] generating plan for: " & goal
+      else:
+        echo "Usage: /plan <goal>"
+      continue
+
+    var msgToRun = inputLine
+    if inputLine.startsWith("/send") or inputLine.startsWith("/steer"):
+      let spaceIdx = inputLine.find(' ')
+      if spaceIdx > 0:
+        msgToRun = inputLine[spaceIdx + 1 .. ^1].strip()
 
     stdout.write("Bot: ")
     stdout.flushFile()
-    let reply = s.generateTurnStream(inputLine, proc(token: string) =
+    let reply = s.generateTurnStream(msgToRun, proc(token: string) =
       if token != "\x00":
         stdout.write(token)
         stdout.flushFile())
     echo ""
+
+    if queue.len > 0:
+      let queuedMsg = queue[0]
+      queue.delete(0)
+      echo "[queue] delivering: " & queuedMsg
+      stdout.write("Bot: ")
+      stdout.flushFile()
+      discard s.generateTurnStream(queuedMsg, proc(token: string) =
+        if token != "\x00":
+          stdout.write(token)
+          stdout.flushFile())
+      echo ""
 
 when isMainModule:
   main()

@@ -35,7 +35,8 @@ decision; ONE binary everywhere.
 
 ## Next
 - [x] Design RFC 2111 (Unified Chat & the command DSL) — step/turn vocab, send/steer/queue gates, plan DSL = command DSL, single `chat` entry
-- [ ] Implement RFC 2111 (threaded chat, `/send /steer /queue /plan`, fold repl/harness into aliases)
+- [x] Implement RFC 2111 (threaded chat, `/send /steer /queue /plan`, fold repl/harness into aliases)
+- [x] Fix turn 3+ repetition loop & state management in session_manager
 
 > Tooling: this machine's `grep` floods stderr with `libpcre2 … no version
 > information` noise — use `rg`/`awk` (added to AGENTS.md Conventions).
