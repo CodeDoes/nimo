@@ -110,15 +110,16 @@ proc generateTurnStream*(s: var Session, userMsg: string, sink: TokenSink = nil,
       s.state = validState
       break
     let tokenStr = s.tok.decodeToken(token.uint32)
-    reply.add(tokenStr)
-    if sink != nil:
-      sink(tokenStr)
-    if tokenStr == "\x00" or endsWithStopSequence(reply):
+    let newReply = reply & tokenStr
+    if tokenStr == "\x00" or endsWithStopSequence(newReply):
       s.state = validState
       break
+    reply = newReply
+    if sink != nil:
+      sink(tokenStr)
+    validState = s.state
     if not s.model.eval(token.uint32, s.state, s.logits):
       break
-    validState = s.state
 
   # End-of-turn cleanup
   let endTokens = s.tok.encode("\n\n")

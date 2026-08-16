@@ -8,6 +8,7 @@
 ## No compile-time offline fork: the quantizer call is only reached when a
 ## real model is actually being loaded (runtime decision, bootstrap.nim).
 
+{.warning[Deprecated]: off.}
 import std/[os, strutils, times, sha1]
 import ./config
 import ./rwkv
