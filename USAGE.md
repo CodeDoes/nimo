@@ -5,6 +5,19 @@
 ```bash
 cd ~/dev/nimo
 devenv shell
+nimble build
+./bin/nimo harness
+```
+
+### Direct CLI commands with `./bin/nimo`
+
+You can run `nimo` commands directly using the repo binary wrapper `./bin/nimo`:
+
+```bash
+./bin/nimo harness
+./bin/nimo generate --prompt "Hello" --max-length 10
+./bin/nimo doctor
+./bin/nimo unit
 ```
 
 ## Commands (via devenv)

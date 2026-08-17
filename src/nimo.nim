@@ -17,9 +17,10 @@ proc isHelpFlag(a: string): bool =
 ## quoted, so values like --prompt "Say OK." reach the subcommand intact
 ## (previously the dispatcher joined raw args and the shell re-split them).
 proc joinQuoted(binary: string, args: seq[string]): string =
-  result = binary
+  var res = binary
   for a in args:
-    result.add " " & quoteShell(a)
+    res.add " " & quoteShell(a)
+  return res
 
 proc cmdPlanner(rest: seq[string]): int =
   ## `nimo planner "<goal>"` — compile a natural-language goal into a plan
@@ -265,7 +266,7 @@ Example:
     return (if rest.len > 0: 0 else: 1)
 
   let planPath = rest[0]
-  let resume = "--resume" in rest
+  discard "--resume" in rest
 
   if not fileExists(planPath):
     echo "Error: plan not found: " & planPath
@@ -280,10 +281,10 @@ Example:
   var sinkText = ""
   let gen: GenerateFn = proc(prompt: string): string =
     "[stub] " & prompt
-  let result = plan.run(gen, sink = proc(t: string) = sinkText.add(t), maxSteps = 256)
+  let runRes = plan.run(gen, sink = proc(t: string) = sinkText.add(t), maxSteps = 256)
   
-  echo "[run] Completed: " & $result.completed
-  echo "[run] Steps run: " & $result.stepsRun
+  echo "[run] Completed: " & $runRes.completed
+  echo "[run] Steps run: " & $runRes.stepsRun
   if sinkText.len > 0:
     echo "[run] Output:"
     echo sinkText
