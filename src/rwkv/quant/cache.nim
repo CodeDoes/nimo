@@ -8,7 +8,10 @@
 ## No compile-time offline fork: the quantizer call is only reached when a
 ## real model is actually being loaded (runtime decision, bootstrap.nim).
 
-import std/[os, strutils, times, sha1]
+import std/[os, strutils, times]
+{.warning[Deprecated]: off.}
+import std/sha1
+{.warning[Deprecated]: on.}
 import ../../config, rwkv/model/header
 import ../../rwkv
 
