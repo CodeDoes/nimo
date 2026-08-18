@@ -11,12 +11,19 @@ devenv shell
 
 ### Interactive Agent
 ```bash
-devenv shell nimo-harness
+./bin/nimo harness
+# or: devenv shell nimo-harness
+```
+
+### REPL (RFC 2110)
+```bash
+./bin/nimo repl
 ```
 
 ### Generate Text
 ```bash
-devenv shell nimo-generate -- --prompt "Hello" --max-length 10
+./bin/nimo generate --prompt "Hello" --max-length 10
+# or: devenv shell nimo-generate -- --prompt "Hello" --max-length 10
 ```
 
 ### Health Check

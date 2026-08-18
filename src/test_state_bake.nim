@@ -59,8 +59,9 @@ proc runStateBakeTest() =
   doAssert fileExists(TinyModel), "tiny test model missing: " & TinyModel
 
   var model: RwkvModel
-  step("load tiny deterministic model"):
+  step("load tiny deterministic model", proc() =
     model = initRwkvModel(TinyModel, nThreads = 2, nGpuLayers = 0)
+  )
 
   # A deterministic token sequence (ids < 256 so the tiny model evals them).
   let context: seq[uint32] = @[5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60]
@@ -74,7 +75,7 @@ proc runStateBakeTest() =
   var logitsContinue: seq[float32]
   var logitsResume: seq[float32]
 
-  step("checkpoint == continue (bitwise logits)"):
+  step("checkpoint == continue (bitwise logits)", proc() =
     # path A: evaluate all tokens in one shot
     var sA = model.newState()
     var lA = model.newLogits()
@@ -93,13 +94,15 @@ proc runStateBakeTest() =
     logitsResume = lB
 
     assertFloatsEqual(logitsContinue, logitsResume, "continue-vs-checkpoint logits")
+  )
 
-  step("cache file exists & size matches state"):
+  step("cache file exists & size matches state", proc() =
     let sp = statePath(cache, stateCacheKey(TinyModel, VocabPath, "ctx"))
     doAssert fileExists(sp), "no cache file: " & sp
     doAssert getFileSize(sp) == model.stateLen * sizeof(float32)
+  )
 
-  step("save/load round-trips state byte-for-byte"):
+  step("save/load round-trips state byte-for-byte", proc() =
     var orig = model.newState()
     var ol = model.newLogits()
     discard model.evalSequenceInChunks(context, 4, orig, ol)
@@ -108,6 +111,7 @@ proc runStateBakeTest() =
     var loaded = model.newState()
     doAssert loadStateFromFile(loaded, p)
     assertFloatsEqual(orig, loaded, "roundtrip")
+  )
 
   echo "------------------------------------------------------"
   echo "  $1 passed, $2 failed" % [$passCount, $failCount]
