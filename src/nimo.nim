@@ -280,10 +280,10 @@ Example:
   var sinkText = ""
   let gen: GenerateFn = proc(prompt: string): string =
     "[stub] " & prompt
-  let result = plan.run(gen, sink = proc(t: string) = sinkText.add(t), maxSteps = 256)
+  let runRes = plan.run(gen, sink = proc(t: string) = sinkText.add(t), maxSteps = 256)
   
-  echo "[run] Completed: " & $result.completed
-  echo "[run] Steps run: " & $result.stepsRun
+  echo "[run] Completed: " & $runRes.completed
+  echo "[run] Steps run: " & $runRes.stepsRun
   if sinkText.len > 0:
     echo "[run] Output:"
     echo sinkText

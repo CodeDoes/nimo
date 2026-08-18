@@ -32,6 +32,10 @@ decision; ONE binary everywhere.
 - [x] **Runtime degradation verified**: harness pointed at a config with a missing
       model path prints `[stub] no usable backend+model here` and exits 0
       (simulates no-GPU / jules-CPU / CI) — no hard failure.
+- [x] **Compiler warning cleanup**: suppressed sha1 deprecation warnings with scoped pragmas;
+      fixed ResultShadowed in `nimo.nim`; fixed ImplicitDefaultValue in `program.nim`;
+      removed unused imports across modules; updated statement list lambdas in `test_state_bake.nim`.
+      `nimble build` and `nimble unit` now build and execute completely clean.
 
 ## Next
 - [x] Design RFC 2111 (Unified Chat & the command DSL) — step/turn vocab, send/steer/queue gates, plan DSL = command DSL, single `chat` entry
