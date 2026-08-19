@@ -541,7 +541,7 @@ proc runScoredEval*(cfg: NimoConfig, trials: int = 3,
                      sum(allMetrics) / allMetrics.len.float else: 0.0
   close(gLog)
 
-proc main() =
+proc main() {.used.} =
   let args = commandLineParams()
   if args.len == 0:
     echo "nimo model-eval — Black-box model probes"

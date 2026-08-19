@@ -54,7 +54,7 @@ Example:
   echo "[planner] Status: " & $plan.status
   return 0
 
-proc cmdPlan(rest: seq[string]): int =
+proc cmdPlan(rest: seq[string]): int {.used.} =
   ## `nimo plan <goal>` — alias for planner (goal-first CLI)
   return cmdPlanner(rest)
 
@@ -265,7 +265,7 @@ Example:
     return (if rest.len > 0: 0 else: 1)
 
   let planPath = rest[0]
-  let resume = "--resume" in rest
+  discard "--resume" in rest
 
   if not fileExists(planPath):
     echo "Error: plan not found: " & planPath
@@ -276,14 +276,25 @@ Example:
   echo "[run] Goal: " & plan.goal
   echo "[run] Steps: " & $plan.steps.len
   
-  # Execute plan with stub generator (model integration TODO)
+  # Execute plan with unified bootstrap generator
+  let cfg = loadConfig()
+  let bs = bootstrapSession(cfg, getCurrentDir())
+  for line in bs.lines: echo line
+
   var sinkText = ""
   let gen: GenerateFn = proc(prompt: string): string =
-    "[stub] " & prompt
-  let result = plan.run(gen, sink = proc(t: string) = sinkText.add(t), maxSteps = 256)
+    if bs.generate != nil:
+      bs.generate(prompt)
+    else:
+      "[stub] " & prompt
+  let runRes = plan.run(gen, sink = proc(t: string) =
+    stdout.write(t)
+    stdout.flushFile()
+    sinkText.add(t), maxSteps = 256)
+  echo ""
   
-  echo "[run] Completed: " & $result.completed
-  echo "[run] Steps run: " & $result.stepsRun
+  echo "[run] Completed: " & $runRes.completed
+  echo "[run] Steps run: " & $runRes.stepsRun
   if sinkText.len > 0:
     echo "[run] Output:"
     echo sinkText
