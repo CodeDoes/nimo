@@ -371,7 +371,7 @@ proc lastActivityTime*(acts: JsonNode): string =
 # ---------------------------------------------------------------------------
 proc cmdCheck(req: RequestFn, maskedKey: string) =
   let body = req("GET", "/sources?pageSize=1", nil)
-  let j = parseOrErr(body)   # raises on error
+  discard parseOrErr(body)   # raises on error
   echo "✅ Jules API key valid (masked: " & maskedKey & ")"
 
 proc cmdSpawn(req: RequestFn, repo, prompt: string, createPr: bool) =
@@ -665,7 +665,7 @@ The API key comes from $JULES_API_KEY or .env (JULES_API_KEY=...) and is
 never printed. `spawn` records the job in ./.jules.json.
 """
 
-proc main() =
+proc main() {.used.} =
   if paramCount() == 0:
     echo Help
     quit(0)
@@ -753,8 +753,8 @@ proc main() =
     for i in 3 .. paramCount():
       if msg.len > 0: msg.add(" ")
       msg.add(paramStr(i))
-    let body = parseOrErr(req("POST", "/sessions/" & id & ":sendMessage",
-                              %*{"prompt": msg}))
+    discard parseOrErr(req("POST", "/sessions/" & id & ":sendMessage",
+                           %*{"prompt": msg}))
     echo "sent. poll with: jules activities " & id
   of "approve":
     if paramCount() < 2:
