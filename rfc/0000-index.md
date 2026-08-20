@@ -69,6 +69,6 @@ status of the whole project is tracked in git history.
 ## Implementation Status
 
 All RFCs marked ✅ are implemented in `src/` and covered by the offline test
-suite (`devenv shell unit`, 102 checks).
+suite (`devenv shell nimo-unit`, 102 checks).
 - ✅ RFC 2110: implemented (repl.nim — superseded by 2111)
 - 📝 RFC 2111: design only (unified chat not yet implemented)
