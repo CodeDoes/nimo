@@ -22,7 +22,7 @@ Sessions follow the pi-agent JSONL message-tree format (parentId chains).
 
 ```bash
 devenv shell                 # enter dev env (nim, cmake, CUDA toolkit, python+torch)
-devenv shell build_libs      # build CUDA and CPU backend libraries
+devenv shell build_libs      # build GPU backend libraries (cuda, vulkan)
 devenv shell nimo-unit         # offline unit test suite (no model needed)
 devenv shell build_all       # nimble build all binaries
 ```
@@ -33,7 +33,7 @@ Builds go via `nimble run`. Example commands in `src/` are compiled with:
 # online (real model):
 nimble run harness
 # offline (stub generator, no rwkv.cpp):
-nimble shell unit
+devenv shell nimo-unit
 ```
 
 Tool binaries in `src/` are standalone; each `when isMainModule` is its own CLI
@@ -58,7 +58,7 @@ mode also benchmarks a backend directly (an explicit flag, not env vars).
 # online (real model):
 nimble run harness
 # offline (stub generator, no rwkv.cpp):
-nimble shell unit
+devenv shell nimo-unit
 ```
 
 Run the harness with the rwkv libs on the loader path:
@@ -178,7 +178,7 @@ make -j$(nproc)
 
 ## Unit Tests
 
-`src/unit.nim` — 103 checks, offline (scripted `genStub`, no model):
+`src/unit.nim` — 102 checks, offline (scripted `genStub`, no model):
 
 1. **Tool calling** — detect `[tool] run_pipeline {...}`, dispatch, feed result back, final answer.
 2. **Loop termination** — max-iteration guard (8); a script that never stops calling
