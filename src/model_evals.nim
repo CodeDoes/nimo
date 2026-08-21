@@ -373,7 +373,7 @@ type ScoredRun* = object
   scenarios*: seq[ScenarioRun]
   overall*: float        # mean of all judge scores, 0..10
 
-proc toJson(r: ScoredRun): JsonNode =
+proc toJson(r: ScoredRun): JsonNode {.used.} =
   var j = newJObject()
   j["type"] = %"judge_eval"
   j["timestamp"] = %r.timestamp
@@ -541,8 +541,9 @@ proc runScoredEval*(cfg: NimoConfig, trials: int = 3,
                      sum(allMetrics) / allMetrics.len.float else: 0.0
   close(gLog)
 
-proc main() =
-  let args = commandLineParams()
+when isMainModule:
+  proc main() =
+    let args = commandLineParams()
   if args.len == 0:
     echo "nimo model-eval — Black-box model probes"
     echo ""
@@ -646,7 +647,6 @@ proc main() =
       echo "  [saved] " & saveTo
     quit(0)
 
-  discard runEval(trials)
+    discard runEval(trials)
 
-when isMainModule:
   main()
