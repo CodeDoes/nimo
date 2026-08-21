@@ -265,7 +265,6 @@ Example:
     return (if rest.len > 0: 0 else: 1)
 
   let planPath = rest[0]
-  let resume = "--resume" in rest
 
   if not fileExists(planPath):
     echo "Error: plan not found: " & planPath
@@ -280,10 +279,10 @@ Example:
   var sinkText = ""
   let gen: GenerateFn = proc(prompt: string): string =
     "[stub] " & prompt
-  let result = plan.run(gen, sink = proc(t: string) = sinkText.add(t), maxSteps = 256)
+  let execRes = plan.run(gen, sink = proc(t: string) = sinkText.add(t), maxSteps = 256)
   
-  echo "[run] Completed: " & $result.completed
-  echo "[run] Steps run: " & $result.stepsRun
+  echo "[run] Completed: " & $execRes.completed
+  echo "[run] Steps run: " & $execRes.stepsRun
   if sinkText.len > 0:
     echo "[run] Output:"
     echo sinkText
@@ -323,8 +322,24 @@ Example:
   return 0
 
 
+proc ensureBinary*(baseDir: string, name: string; srcName = ""): string =
+  let binary = baseDir / name
+  if not fileExists(binary):
+    let sName = if srcName.len > 0: srcName else: name
+    let srcFile = "src" / sName & ".nim"
+    if fileExists(srcFile):
+      createDir(baseDir)
+      let compCmd = "nim c --path:src -o:" & binary & " " & srcFile
+      if execCmd(compCmd) != 0:
+        echo "Error: failed to compile " & srcFile
+        quit(1)
+  return binary
+
 proc main() =
-  let args = commandLineParams()
+  var rawArgs = commandLineParams()
+  while rawArgs.len > 0 and rawArgs[0] == "--":
+    rawArgs = rawArgs[1 .. ^1]
+  let args = rawArgs
   if args.len == 0:
     echo """nimo -- RWKV inference CLI
 
@@ -397,23 +412,23 @@ Usage:
 
   case cmd
   of "generate":
-    let binary = baseDir / "generate"
+    let binary = ensureBinary(baseDir, "generate")
     var cmdLine = joinQuoted(binary, rest)
     if execCmd(cmdLine) != 0: quit(1)
   of "quantize":
-    let binary = baseDir / "quantize"
+    let binary = ensureBinary(baseDir, "quantize")
     var cmdLine = joinQuoted(binary, rest)
     if execCmd(cmdLine) != 0: quit(1)
   of "harness":
-    let binary = baseDir / "harness"
+    let binary = ensureBinary(baseDir, "harness")
     var cmdLine = joinQuoted(binary, rest)
     if execCmd(cmdLine) != 0: quit(1)
   of "chat":
-    let binary = baseDir / "chat"
+    let binary = ensureBinary(baseDir, "chat")
     var cmdLine = joinQuoted(binary, rest)
     if execCmd(cmdLine) != 0: quit(1)
   of "bake":
-    let binary = baseDir / "bake_state"
+    let binary = ensureBinary(baseDir, "bake_state")
     var cmdLine = joinQuoted(binary, rest)
     if execCmd(cmdLine) != 0: quit(1)
   of "planner", "plan":
@@ -427,11 +442,11 @@ Usage:
   of "story":
     quit(cmdStory(rest))
   of "repl":
-    let binary = baseDir / "repl"
+    let binary = ensureBinary(baseDir, "repl")
     var cmdLine = joinQuoted(binary, rest)
     if execCmd(cmdLine) != 0: quit(1)
   of "unit", "eval":
-    let binary = baseDir / "unit"
+    let binary = ensureBinary(baseDir, "unit")
     if fileExists(binary):
       quit(execCmd(binary))
     else:
@@ -440,7 +455,7 @@ Usage:
   of "doctor":
     quit(cmdDoctor(rest))
   of "model-eval":
-    let binary = baseDir / "model_evals"
+    let binary = ensureBinary(baseDir, "model_evals")
     if fileExists(binary):
       quit(execCmd(binary))
     else:

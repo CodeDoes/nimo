@@ -71,7 +71,9 @@ The future is bright.
 - [x] nimo dispatcher now preserves quoted args (was: shell-split `--prompt "Say OK."` into `Say`+`OK.`)
 - [x] Unified Protocol REPL (RFC 2110): `nimo repl` = send/queue/steer, planner, ws, session, story chapter/wiki, cuda, state — same bootstrap + runHarnessTurn seam as chat
 - [ ] RFC 2111: unify `chat` + `repl` into a single command-aware interactive (`/send /steer /queue /plan`); plan DSL ≡ command DSL
-- [ ] CLI `--` separator broken in `nimble run` (nimble-side forwarding; separate from the dispatcher fix)
+- [x] CLI `--` separator handled in `nimble run` and `nimo` dispatcher (skips leading `--` and preserves quoted arguments)
+- [x] Cleaned compiler warnings (deprecated `std/sha1`, implicit default value syntax, unused variable hints)
+- [x] Auto-compilation in `./bin/nimo` PATH shim if `build/nimo` is absent
 
 ## Commands
 ```bash

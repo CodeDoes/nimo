@@ -11,17 +11,20 @@ devenv shell
 
 ### Interactive Agent
 ```bash
-devenv shell nimo-harness
+./bin/nimo harness
+# or: nimble run nimo harness
 ```
 
 ### Generate Text
 ```bash
-devenv shell nimo-generate -- --prompt "Hello" --max-length 10
+./bin/nimo generate --prompt "Hello" --max-length 10
+# or: nimble run nimo -- generate --prompt "Hello" --max-length 10
 ```
 
 ### Health Check
 ```bash
-devenv shell nimo-doctor
+./bin/nimo doctor
+# or: nimble run nimo doctor
 ```
 
 ### Run Tests

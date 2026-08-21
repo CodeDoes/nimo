@@ -1,3 +1,5 @@
+import std/[os, strutils]
+
 ## Package info
 version       = "0.1.0"
 author        = "Developer"
@@ -148,9 +150,12 @@ task run, "Compile and run a source file (auto-builds if needed)":
   if paramCount() > 1:
     var args = ""
     for i in 2 .. paramCount():
-      if i > 2: args.add(" ")
-      args.add(paramStr(i))
-    let runCmd = outPath & " " & args
+      let p = paramStr(i)
+      if i == 2 and p == "--":
+        continue
+      if args.len > 0: args.add(" ")
+      args.add(quoteShell(p))
+    let runCmd = if args.len > 0: outPath & " " & args else: outPath
     exec(runCmd)
   else:
     exec(outPath)
