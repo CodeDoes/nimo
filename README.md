@@ -62,9 +62,10 @@ ln -s /path/to/nimo/bin/nimo ~/.local/bin/nimo   # (make sure ~/.local/bin is on
 
 | Feature | Status | Command |
 |---------|--------|---------|
+| Harness (Interactive Agent) | ✓ | `nimo harness` |
 | Quantize | ✓ | `nimo quantize` |
 | Generate (CUDA/Vulkan) | ✓ | `nimo generate --backend cuda` |
-| Evals | ✓ (103/103) | `nimo unit` |
+| Evals | ✓ (102/102) | `nimo unit` |
 | Workspace | ✓ | `nimo workspace create/use/list` |
 | Sessions | ✓ | Built into harness |
 | Session Branching | ✓ | `session_branch.*` |

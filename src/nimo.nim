@@ -17,9 +17,10 @@ proc isHelpFlag(a: string): bool =
 ## quoted, so values like --prompt "Say OK." reach the subcommand intact
 ## (previously the dispatcher joined raw args and the shell re-split them).
 proc joinQuoted(binary: string, args: seq[string]): string =
-  result = binary
+  var res = binary
   for a in args:
-    result.add " " & quoteShell(a)
+    res.add " " & quoteShell(a)
+  return res
 
 proc cmdPlanner(rest: seq[string]): int =
   ## `nimo planner "<goal>"` — compile a natural-language goal into a plan
@@ -324,7 +325,12 @@ Example:
 
 
 proc main() =
-  let args = commandLineParams()
+  var rawArgs = commandLineParams()
+  # Strip leading "--" separators (e.g. `nimo -- generate --help`)
+  while rawArgs.len > 0 and rawArgs[0] == "--":
+    rawArgs = rawArgs[1 ..< rawArgs.len]
+  let args = rawArgs
+
   if args.len == 0:
     echo """nimo -- RWKV inference CLI
 
