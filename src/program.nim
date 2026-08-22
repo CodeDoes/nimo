@@ -83,14 +83,14 @@ proc summarizeStep*(name: string, input: string, length="brief"): Step =
   Step(kind: skSummarize, name: name, input: input, length: length,
        status: ssPending)
 
-proc generateStep*(name, context: string, skill=""): Step =
+proc generateStep*(name, context: string, skill: string = ""): Step =
   Step(kind: skGenerate, name: name, context: context, skill: skill,
        status: ssPending)
 
 proc validateStep*(name, text: string): Step =
   Step(kind: skValidate, name: name, input: text, status: ssPending)
 
-proc writeStep*(name, path, content=""): Step =
+proc writeStep*(name, path: string, content: string = ""): Step =
   Step(kind: skWrite, name: name, path: path, content: content,
        status: ssPending)
 
