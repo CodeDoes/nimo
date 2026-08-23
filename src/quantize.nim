@@ -3,7 +3,7 @@
 ## Example: nimo quantize ./models/rwkv7-g1i-2.9b-20260729-ctx16384-f16.bin q4k ./models/rwkv7-g1i-2.9b-20260729-ctx16384-q4k.bin
 
 import std/[os, strutils, strformat, times]
-import cli, rwkv/model/header, rwkv/quant/cache, rwkv
+import cli, rwkv/model/header, rwkv
 
 proc quantizeCmd(args: seq[string]) =
   if args.len < 3:
