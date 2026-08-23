@@ -753,8 +753,8 @@ proc main() =
     for i in 3 .. paramCount():
       if msg.len > 0: msg.add(" ")
       msg.add(paramStr(i))
-    let body = parseOrErr(req("POST", "/sessions/" & id & ":sendMessage",
-                              %*{"prompt": msg}))
+    discard parseOrErr(req("POST", "/sessions/" & id & ":sendMessage",
+                           %*{"prompt": msg}))
     echo "sent. poll with: jules activities " & id
   of "approve":
     if paramCount() < 2:

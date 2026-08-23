@@ -72,6 +72,7 @@ ln -s /path/to/nimo/bin/nimo ~/.local/bin/nimo   # (make sure ~/.local/bin is on
 | Report | ✓ | `report.*` |
 | System Instructions | ✓ | `system_instructions.*` |
 | State Baking | ✓ | `nimo bake` |
+| Unified Chat & DSL | ✓ (RFC 2111) | `nimo chat` (/send, /steer, /queue, /plan, /save, /reset) |
 | Unified Protocol REPL | ✓ (RFC 2110) | `nimo repl` (send/queue/steer, planner, ws, session, story, cuda, state) |
 | Quant Cache | ✓ | Auto via config |
 | State Cache | ✓ | Auto via config |
@@ -88,6 +89,27 @@ ln -s /path/to/nimo/bin/nimo ~/.local/bin/nimo   # (make sure ~/.local/bin is on
 | Take Note | ✓ | Part of pipeline |
 | FIAAS | ✓ | `fiaas.search` |
 | Memory | ✓ | `memory.*` |
+
+## Unified Chat (RFC 2111)
+
+`nimo chat` provides a command-aware interactive interface with thread-safe input handling and mid-generation steering:
+
+```
+nimo chat
+> hello!
+Bot: Hello! How can I help you today?
+> /plan a story about a lighthouse keeper
+[plan] Goal: a story about a lighthouse keeper
+[plan] ID: plan_20260823
+  0. [skGenerate] (generate-outline)
+  1. [skExtract] (extract-characters)
+  2. [skReport] (report-status)
+> /save my-session.jsonl
+[chat] Session saved to my-session.jsonl
+> /quit
+```
+
+Supported commands in chat: `/send`, `/steer`, `/queue`, `/plan`, `/save`, `/reset`, `/help`, `/quit`.
 
 ## The REPL (RFC 2110)
 

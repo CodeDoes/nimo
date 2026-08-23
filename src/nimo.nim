@@ -1,5 +1,5 @@
 import std/[os, strutils, osproc, times]
-import ./config, ./workspace, ./story, ./bootstrap, ./orchestrator, ./program, ./engine
+import ./config, ./workspace, ./story, ./bootstrap, ./orchestrator, ./program, ./engine, ./session_manager
 import std/[dynlib]
 import ./gpu
 
@@ -54,7 +54,7 @@ Example:
   echo "[planner] Status: " & $plan.status
   return 0
 
-proc cmdPlan(rest: seq[string]): int =
+proc cmdPlan(rest: seq[string]): int {.used.} =
   ## `nimo plan <goal>` — alias for planner (goal-first CLI)
   return cmdPlanner(rest)
 
@@ -266,6 +266,7 @@ Example:
 
   let planPath = rest[0]
   let resume = "--resume" in rest
+  discard resume
 
   if not fileExists(planPath):
     echo "Error: plan not found: " & planPath
@@ -275,15 +276,24 @@ Example:
   echo "[run] Plan: " & plan.id
   echo "[run] Goal: " & plan.goal
   echo "[run] Steps: " & $plan.steps.len
-  
-  # Execute plan with stub generator (model integration TODO)
+
+  let cfg = loadConfig()
+  let bs = bootstrapSession(cfg, getCurrentDir())
+  for line in bs.lines:
+    echo line
+
+  var s = bs.session
+  var stream: GenerateStreamFn = nil
+  if bs.generate == nil:
+    stream = proc(prompt: string, tokenSink: TokenSink): string =
+      s.generateTurnStream(prompt, tokenSink, nil, DefaultTemp, DefaultTopP, cfg.maxTokens)
+
   var sinkText = ""
-  let gen: GenerateFn = proc(prompt: string): string =
-    "[stub] " & prompt
-  let result = plan.run(gen, sink = proc(t: string) = sinkText.add(t), maxSteps = 256)
-  
-  echo "[run] Completed: " & $result.completed
-  echo "[run] Steps run: " & $result.stepsRun
+  let runResult = plan.run(bs.generate, sink = proc(t: string) = sinkText.add(t),
+                           maxSteps = 256, generateStream = stream)
+
+  echo "[run] Completed: " & $runResult.completed
+  echo "[run] Steps run: " & $runResult.stepsRun
   if sinkText.len > 0:
     echo "[run] Output:"
     echo sinkText

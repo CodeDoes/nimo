@@ -52,10 +52,20 @@ devenv shell nimo-harness -- -w . -s .nimo/active-session.jsonl -p "write a file
 # -> streams the answer, writes NOTES.md, saves the session, exits
 ```
 
-### Chat (simple)
+### Interactive Chat (RFC 2111)
 ```bash
-devenv shell nimo-chat --backend cuda models/rwkv7-g1i-2.9b-20260729-ctx16384-q4k.bin
+devenv shell nimo-chat --backend cuda --model models/rwkv7-g1i-2.9b-20260729-ctx16384-q4k.bin
 ```
+
+In `nimo chat`, you can type messages directly or use commands:
+- `/send <text>` — Start a user turn
+- `/steer <text>` — Inject a steering directive
+- `/queue <text>` — Buffer a message for execution after current turn
+- `/plan <goal>` — Compile natural language goal into plan steps
+- `/save <path>` — Save active session JSONL
+- `/reset` — Reset session state
+- `/help` — Display help
+- `/quit` — Exit chat
 
 ## Example Session
 
