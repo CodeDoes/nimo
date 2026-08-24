@@ -31,7 +31,7 @@ status of the whole project is tracked in git history.
 | 1300 | [Story](1300-story.md) | The creative writing workflow. |
 | 2000 | [CLI](2000-cli.md) | The command surface. |
 | 2110 | [Repl](2110-repl.md) | The Unified Protocol REPL (send/queue/steer/command grammar). **Superseded by 2111 — see chat.** |
-| 2111 | [Unified Chat](2111-unified-chat.md) | One interactive `chat` command (multithreaded) with `/send /steer /queue /plan`. Plan DSL ≡ command DSL. One dispatcher. |
+| 2111 | [Unified Chat](2111-unified-chat.md) | One interactive `chat` command with `/send /steer /queue /plan`. Plan DSL ≡ command DSL. One dispatcher. |
 | 3000 | [Pipeline](3000-pipeline.md) | Intent → plan → execute. |
 | 3100 | [Chat Pipeline](3100-chat.md) | The interactive chat loop with plan compilation. |
 | 3200 | [Story Pipeline](3200-story.md) | Multi-chapter story generation with validation. |
@@ -43,7 +43,7 @@ status of the whole project is tracked in git history.
 | 5000 | [Workspace](5000-workspace.md) | Workspace management commands and the active-workspace pointer. |
 | 6000 | [Source Structure](6000-src.md) | The actual layout of `src/`. |
 | 7000 | [Environment](7000-env.md) | Build and runtime requirements. |
-| 7500 | [GPU Detection & Backend Policy](7500-gpu.md) | How the harness determines GPU usability and decides—before loading the model— whether to use GPU, fall back to CPU, or refuse to start. |
+| 7500 | [GPU Detection & Backend Policy](7500-gpu.md) | How the harness determines GPU usability and decides—before loading the model— whether to use GPU or refuse to start when GPU is unusable. |
 | 8000 | [State Bake](8000-state-bake.md) | Bake a context into model state so later sessions resume instantly, and **bake skills** — the state-tuning mechanism. |
 | 8100 | [RWKV](8100-rwkv.md) | RWKV model details. |
 | 8150 | [Quantization](8150-quantization.md) | Model quantization policy and the model cache. |
@@ -71,4 +71,4 @@ status of the whole project is tracked in git history.
 All RFCs marked ✅ are implemented in `src/` and covered by the offline test
 suite (`devenv shell unit`, 102 checks).
 - ✅ RFC 2110: implemented (repl.nim — superseded by 2111)
-- 📝 RFC 2111: design only (unified chat not yet implemented)
+- ✅ RFC 2111: implemented (unified interactive chat in chat.nim/repl.nim)
