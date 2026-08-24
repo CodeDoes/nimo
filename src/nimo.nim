@@ -276,10 +276,22 @@ Example:
   echo "[run] Goal: " & plan.goal
   echo "[run] Steps: " & $plan.steps.len
   
-  # Execute plan with stub generator (model integration TODO)
+  let cfg = loadConfig()
+  let bs = bootstrapSession(cfg, getCurrentDir())
+  for line in bs.lines: echo line
+
   var sinkText = ""
-  let gen: GenerateFn = proc(prompt: string): string =
-    "[stub] " & prompt
+  var gen: GenerateFn
+  if bs.ok and bs.generate != nil:
+    gen = bs.generate
+  elif bs.ok and bs.session != nil and bs.session.model != nil:
+    var s = bs.session
+    gen = proc(prompt: string): string =
+      s.generateTurn(prompt)
+  else:
+    gen = proc(prompt: string): string =
+      "[stub] " & prompt
+
   let result = plan.run(gen, sink = proc(t: string) = sinkText.add(t), maxSteps = 256)
   
   echo "[run] Completed: " & $result.completed

@@ -17,20 +17,19 @@ off to the right piece:
 7. `nimo story ...` → handled directly (generate/validate/critique/outline)
 8. `nimo unit` → runs the offline test suite
 
-## Settings: defaults → file → environment
+## Settings: single source of truth (`nimo.json` + CLI flags)
 
 Every tool needs settings (model path, backend, temperature, cache folders).
 
 1. Start with the built-in defaults (CUDA backend, Q4_K model path, temp 0.7).
 2. If `nimo.json` exists in the working directory, its keys override defaults.
-3. Environment variables (`NIMO_MODEL`, `NIMO_BACKEND`, ...) override the file.
+3. Explicit CLI flags (such as `--backend`) override `nimo.json`.
 
-Highest priority wins. This is why the same binary behaves differently in
-different folders.
+`nimo.json` is the single source of truth for configuration.
 
 ## Choosing a backend (before the model loads)
 
-The model runs on CUDA (NVIDIA GPU), CPU, or Vulkan. The choice happens in one
+The model runs on GPU (CUDA or Vulkan). The choice happens in one
 place (`selectBackend`):
 
 1. If a `lib` path is set in config, use exactly that library.
@@ -45,7 +44,7 @@ For CUDA specifically, NIMO probes the GPU *first* via the NVIDIA driver
   print the diagnosis and the fix, then stop (no silent crash).
 - **Unknown** — no NVIDIA driver found → same clean refusal.
 
-CPU and Vulkan skip the probe (they don't depend on the NVIDIA driver).
+Vulkan skips the driver probe (handled directly by the Vulkan backend).
 
 ## Loading the model (with caches)
 

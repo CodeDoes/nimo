@@ -280,9 +280,97 @@ proc cmdStory(ctx: var ReplContext, tokens: seq[string]): int =
   return 0
 
 # ---------------------------------------------------------------------------
-# main
+# Unified REPL / Interactive Chat Driver (RFC 2111)
 # ---------------------------------------------------------------------------
-when isMainModule:
+proc runReplSession*(cfg: NimoConfig, initialCwd: string = ".") =
+  var ctx = ReplContext(cfg: cfg, cwd: initialCwd)
+  let def = getDefaultWorkspace()
+  if def.len > 0 and dirExists(def):
+    ctx.ws = loadWorkspace(def)
+    ctx.hasWs = true
+
+  echo "nimo interactive chat / repl — unified protocol (RFC 2111)"
+  echo "Type natural messages or commands starting with `/` (`/help`, `/quit`)."
+  echo "workspace: " & (if ctx.hasWs: ctx.ws.name else: "(none — use /ws new <name>)")
+
+  while true:
+    stdout.write("nimo> ")
+    stdout.flushFile()
+    var rawLine: string
+    try:
+      rawLine = stdin.readLine()
+    except EOFError:
+      break
+    let line = rawLine.strip()
+    if line.len == 0: continue
+
+    if line.startsWith("/"):
+      let cmdLine = line[1 ..< line.len].strip()
+      let tokens = tokenize(cmdLine)
+      if tokens.len == 0: continue
+      case tokens[0]
+      of "help", "?":
+        cmdHelp()
+      of "quit", "exit":
+        echo "bye."
+        break
+      of "ws":
+        discard cmdWorkspace(ctx, tokens)
+      of "session":
+        discard cmdSession(ctx, tokens)
+      of "planner", "plan":
+        discard cmdPlanner(tokens)
+      of "send", "steer":
+        if tokens.len < 2: echo "usage: /send|\"/steer \"<text>\""
+        else: discard replTurn(ctx, tokens[1])
+      of "queue":
+        if tokens.len < 2: echo "usage: /queue \"<text>\""
+        else:
+          ctx.pending.add tokens[1]
+          echo "queued (" & $ctx.pending.len & " pending)"
+      of "flush":
+        for p in ctx.pending: discard replTurn(ctx, p)
+        ctx.pending = @[]
+        echo "(flushed)"
+      of "story":
+        discard cmdStory(ctx, tokens)
+      of "cuda":
+        discard cmdCuda()
+      of "state":
+        if tokens.len > 1 and tokens[1] == "list": discard cmdStateList(ctx)
+        else: echo "usage: /state list"
+      else:
+        echo "unknown command: /" & tokens[0] & " (try `/help`)"
+    else:
+      let tokens = tokenize(line)
+      if tokens.len > 0 and tokens[0] in ["help", "quit", "exit", "ws", "session", "planner", "plan", "send", "steer", "queue", "flush", "story", "cuda", "state"]:
+        case tokens[0]
+        of "help", "?": cmdHelp()
+        of "quit", "exit": echo "bye."; break
+        of "ws": discard cmdWorkspace(ctx, tokens)
+        of "session": discard cmdSession(ctx, tokens)
+        of "planner", "plan": discard cmdPlanner(tokens)
+        of "send", "steer":
+          if tokens.len < 2: echo "usage: send|steer \"<text>\""
+          else: discard replTurn(ctx, tokens[1])
+        of "queue":
+          if tokens.len < 2: echo "usage: queue \"<text>\""
+          else:
+            ctx.pending.add tokens[1]
+            echo "queued (" & $ctx.pending.len & " pending)"
+        of "flush":
+          for p in ctx.pending: discard replTurn(ctx, p)
+          ctx.pending = @[]
+          echo "(flushed)"
+        of "story": discard cmdStory(ctx, tokens)
+        of "cuda": discard cmdCuda()
+        of "state":
+          if tokens.len > 1 and tokens[1] == "list": discard cmdStateList(ctx)
+          else: echo "usage: state list"
+      else:
+        discard replTurn(ctx, line)
+
+proc main() =
   var cfg = loadConfig()
   var i = 1
   while i <= paramCount():
@@ -303,57 +391,7 @@ when isMainModule:
       quit(1)
     inc i
 
-  var ctx = ReplContext(cfg: cfg, cwd: getCurrentDir())
-  let def = getDefaultWorkspace()
-  if def.len > 0 and dirExists(def):
-    ctx.ws = loadWorkspace(def)
-    ctx.hasWs = true
+  runReplSession(cfg, getCurrentDir())
 
-  echo "nimo repl — unified protocol   (type `help`; `quit` to exit)"
-  echo "workspace: " & (if ctx.hasWs: ctx.ws.name else: "(none — use ws new/switch)")
-
-  while true:
-    stdout.write("nimo> ")
-    stdout.flushFile()
-    var line: string
-    try:
-      line = stdin.readLine()
-    except EOFError:
-      break
-    if line.len == 0: continue
-    let tokens = tokenize(line)
-    if tokens.len == 0: continue
-    case tokens[0]
-    of "help", "?":
-      cmdHelp()
-    of "quit", "exit":
-      echo "bye."
-      break
-    of "ws":
-      discard cmdWorkspace(ctx, tokens)
-    of "session":
-      discard cmdSession(ctx, tokens)
-    of "planner", "plan":
-      discard cmdPlanner(tokens)
-    of "send", "steer":
-      if tokens.len < 2: echo "usage: send|steer \"<text>\""
-      else: discard replTurn(ctx, tokens[1])
-    of "queue":
-      if tokens.len < 2: echo "usage: queue \"<text>\""
-      else:
-        ctx.pending.add tokens[1]
-        echo "queued (" & $ctx.pending.len & " pending)"
-    of "flush":
-      for p in ctx.pending: discard replTurn(ctx, p)
-      ctx.pending = @[]
-      echo "(flushed)"
-    of "story":
-      discard cmdStory(ctx, tokens)
-    of "cuda":
-      discard cmdCuda()
-    of "state":
-      if tokens.len > 1 and tokens[1] == "list": discard cmdStateList(ctx)
-      else: echo "usage: state list"
-    else:
-      echo "unknown command: " & tokens[0] & " (try `help`)"
-  quit(0)
+when isMainModule:
+  main()
