@@ -360,7 +360,7 @@ proc evalEngine*(run: var seq[Check]) =
   # validate gate: short text fails, long passes
   var pv = newPlan("validate")
   pv.addStep(validateStep("check", "too short"))
-  let rv = pv.run(gen, maxSteps = 10)
+  discard pv.run(gen, maxSteps = 10)
   run.add(Check(name: "validate fails short text and records issues",
                 passed: pv.steps[0].status == ssFailed and
                         pv.steps[0].output.contains("passed=false")))
@@ -692,7 +692,7 @@ proc evalMemory*(run: var seq[Check]) =
   var store = newMemoryStore()
   let id1 = store.addMemory("Roses are red.", category="poem")
   let id2 = store.addMemory("Violets are blue.", category="poem")
-  let id3 = store.addMemory("Apples are tasty.", category="food")
+  discard store.addMemory("Apples are tasty.", category="food")
 
   run.add(Check(name: "memory addEntry assigns unique ids",
                 passed: id1 != id2 and id1.len > 0, detail: id1))

@@ -27,7 +27,7 @@
 ##     {id, repo, prompt, createdAt}.
 ##   * Output is plain text + emoji; no manual, natural-language first.
 
-import std/[os, strutils, json, times, httpclient, tables]
+import std/[os, strutils, json, times, httpclient]
 
 const
   BaseUrl* = "https://jules.googleapis.com/v1alpha"
@@ -146,10 +146,11 @@ proc realRequest*(key: string): RequestFn =
       "Content-Type": "application/json"
     })
     var resp: Response
+    let m = parseEnum[HttpMethod](verb.toUpperAscii())
     if body.isNil:
-      resp = client.request(BaseUrl & path, httpMethod = verb, headers = headers)
+      resp = client.request(BaseUrl & path, httpMethod = m, headers = headers)
     else:
-      resp = client.request(BaseUrl & path, httpMethod = verb,
+      resp = client.request(BaseUrl & path, httpMethod = m,
                             headers = headers, body = $body)
     resp.body
   req
@@ -366,281 +367,278 @@ proc lastActivityTime*(acts: JsonNode): string =
     if t > best: best = t
   best
 
-# ---------------------------------------------------------------------------
-# Command implementations
-# ---------------------------------------------------------------------------
-proc cmdCheck(req: RequestFn, maskedKey: string) =
-  let body = req("GET", "/sources?pageSize=1", nil)
-  let j = parseOrErr(body)   # raises on error
-  echo "✅ Jules API key valid (masked: " & maskedKey & ")"
+when isMainModule:
+  import std/tables
+  # ---------------------------------------------------------------------------
+  # Command implementations
+  # ---------------------------------------------------------------------------
+  proc cmdCheck(req: RequestFn, maskedKey: string) =
+    discard parseOrErr(req("GET", "/sources?pageSize=1", nil))
+    echo "✅ Jules API key valid (masked: " & maskedKey & ")"
 
-proc cmdSpawn(req: RequestFn, repo, prompt: string, createPr: bool) =
-  if createPr:
-    echo "spawning + PR on " & repo & "…"
-  else:
-    echo "spawning on " & repo & "…"
+  proc cmdSpawn(req: RequestFn, repo, prompt: string, createPr: bool) =
+    if createPr:
+      echo "spawning + PR on " & repo & "…"
+    else:
+      echo "spawning on " & repo & "…"
 
-  var obj = newJObject()
-  obj["prompt"] = %prompt
-  obj["sourceContext"] = %*{
-    "source": "sources/github/" & repo,
-    "githubRepoContext": {"startingBranch": "main"}
-  }
-  obj["title"] = %(if prompt.len > 60: prompt[0 ..< 60] else: prompt)
-  if createPr:
-    obj["automationMode"] = %"AUTO_CREATE_PR"
+    var obj = newJObject()
+    obj["prompt"] = %prompt
+    obj["sourceContext"] = %*{
+      "source": "sources/github/" & repo,
+      "githubRepoContext": {"startingBranch": "main"}
+    }
+    obj["title"] = %(if prompt.len > 60: prompt[0 ..< 60] else: prompt)
+    if createPr:
+      obj["automationMode"] = %"AUTO_CREATE_PR"
 
-  let body = req("POST", "/sessions", obj)
-  let j = parseOrErr(body)
-  let id = j{"id"}.getStr("")
-  addJob(id, repo, prompt)
-  echo "  session " & id & "  →  " & j{"url"}.getStr("")
-  echo "  queued. watch with:  jules watch " & id
+    let body = req("POST", "/sessions", obj)
+    let j = parseOrErr(body)
+    let id = j{"id"}.getStr("")
+    addJob(id, repo, prompt)
+    echo "  session " & id & "  →  " & j{"url"}.getStr("")
+    echo "  queued. watch with:  jules watch " & id
 
-proc cmdQueue(req: RequestFn) =
-  let jobs = loadQueue()
-  if jobs.len == 0:
-    echo "  queue is empty. spawn with:  jules spawn <repo> \"<prompt>\""
-    return
-  for j in jobs:
-    let body = req("GET", "/sessions/" & j.id, nil)
-    var sess = newJObject()
-    try: sess = parseJson(body)
-    except: discard
-    let state = sess{"state"}.getStr("?")
-    var prs = extractPrs(sess)
-    let line = "  " & stateIcon(state) & " " & j.id & "  " &
-               shorten(j.prompt) &
-               (if prs.len > 0: "  → " & prs[0] else: "")
-    echo line
-
-proc cmdStatus(req: RequestFn, id: string) =
-  let j = parseOrErr(req("GET", "/sessions/" & id, nil))
-  echo "  id:      " & j{"id"}.getStr("")
-  echo "  title:   " & j{"title"}.getStr("")
-  echo "  state:   " & stateIcon(j{"state"}.getStr("")) & "  " & j{"state"}.getStr("")
-  let created = j{"createTime"}.getStr("")
-  if created.len > 0: echo "  created: " & niceTime(created)
-  let url = j{"url"}.getStr("")
-  if url.len > 0: echo "  url:     " & url
-  for pr in extractPrs(j):
-    echo "  pr:      " & pr
-  echo ""
-  let acts = parseOrErr(req("GET", "/sessions/" & id & "/activities?pageSize=12", nil))
-  echo activityStream(acts{"activities"})
-  let st = j{"state"}.getStr("")
-  if st.toLowerAscii() in ["awaiting_user_feedback", "awaiting user feedback"]:
-    echo ""
-    echo feedbackHint(id, acts{"activities"})
-
-proc cmdActivities(req: RequestFn, id: string, limit: int) =
-  let j = parseOrErr(req("GET", "/sessions/" & id & "/activities?pageSize=" & $limit, nil))
-  echo activityStream(j{"activities"})
-
-proc cmdWatch(req: RequestFn, idOrNil: string, pollSec: int) =
-  ## Poll the given session (or the most recent queued one) until it leaves the
-  ## running state, printing new activities as they appear.
-  var id = idOrNil
-  if id.len == 0:
+  proc cmdQueue(req: RequestFn) =
     let jobs = loadQueue()
     if jobs.len == 0:
-      echo "  no queued jobs and no id given. spawn one or pass <id>."
-      quit(0)
-    id = jobs[^1].id
+      echo "  queue is empty. spawn with:  jules spawn <repo> \"<prompt>\""
+      return
+    for j in jobs:
+      let body = req("GET", "/sessions/" & j.id, nil)
+      var sess = newJObject()
+      try: sess = parseJson(body)
+      except: discard
+      let state = sess{"state"}.getStr("?")
+      var prs = extractPrs(sess)
+      let line = "  " & stateIcon(state) & " " & j.id & "  " &
+                 shorten(j.prompt) &
+                 (if prs.len > 0: "  → " & prs[0] else: "")
+      echo line
 
-  echo "watching " & id & " (Ctrl-C to stop watching; the agent keeps going)"
-  var seen = newSeq[bool]()
-  var done = false
-  var st = ""
-  while not done:
-    st = ""
-    try:
-      let j = parseOrErr(req("GET", "/sessions/" & id, nil))
-      st = j{"state"}.getStr("")
-      let actsJson = parseOrErr(req("GET", "/sessions/" & id & "/activities?pageSize=30", nil))
-      let acts = actsJson{"activities"}
-      if not acts.isNil and acts.kind == JArray:
-        for i in 0 ..< acts.len:
-          let a = acts[i]
-          if i >= seen.len:
-            seen.add(true)
-            echo activityLine(a)
-          else:
-            seen[i] = true
-    except CatchableError as e:
-      echo "  (poll error: " & e.msg & ")"
+  proc cmdStatus(req: RequestFn, id: string) =
+    let j = parseOrErr(req("GET", "/sessions/" & id, nil))
+    echo "  id:      " & j{"id"}.getStr("")
+    echo "  title:   " & j{"title"}.getStr("")
+    echo "  state:   " & stateIcon(j{"state"}.getStr("")) & "  " & j{"state"}.getStr("")
+    let created = j{"createTime"}.getStr("")
+    if created.len > 0: echo "  created: " & niceTime(created)
+    let url = j{"url"}.getStr("")
+    if url.len > 0: echo "  url:     " & url
+    for pr in extractPrs(j):
+      echo "  pr:      " & pr
+    echo ""
+    let acts = parseOrErr(req("GET", "/sessions/" & id & "/activities?pageSize=12", nil))
+    echo activityStream(acts{"activities"})
+    let st = j{"state"}.getStr("")
+    if st.toLowerAscii() in ["awaiting_user_feedback", "awaiting user feedback"]:
+      echo ""
+      echo feedbackHint(id, acts{"activities"})
+
+  proc cmdActivities(req: RequestFn, id: string, limit: int) =
+    let j = parseOrErr(req("GET", "/sessions/" & id & "/activities?pageSize=" & $limit, nil))
+    echo activityStream(j{"activities"})
+
+  proc cmdWatch(req: RequestFn, idOrNil: string, pollSec: int) =
+    ## Poll the given session (or the most recent queued one) until it leaves the
+    ## running state, printing new activities as they appear.
+    var id = idOrNil
+    if id.len == 0:
+      let jobs = loadQueue()
+      if jobs.len == 0:
+        echo "  no queued jobs and no id given. spawn one or pass <id>."
+        quit(0)
+      id = jobs[^1].id
+
+    echo "watching " & id & " (Ctrl-C to stop watching; the agent keeps going)"
+    var seen = newSeq[bool]()
+    var done = false
+    var st = ""
+    while not done:
       st = ""
+      try:
+        let j = parseOrErr(req("GET", "/sessions/" & id, nil))
+        st = j{"state"}.getStr("")
+        let actsJson = parseOrErr(req("GET", "/sessions/" & id & "/activities?pageSize=30", nil))
+        let acts = actsJson{"activities"}
+        if not acts.isNil and acts.kind == JArray:
+          for i in 0 ..< acts.len:
+            let a = acts[i]
+            if i >= seen.len:
+              seen.add(true)
+              echo activityLine(a)
+            else:
+              seen[i] = true
+      except CatchableError as e:
+        echo "  (poll error: " & e.msg & ")"
+        st = ""
 
-    done = st.len > 0 and st.toLowerAscii() notin ["scheduled", "queued", "running", "active", "in_progress", "in progress"]
-    if not done:
-      sleep(pollSec * 1000)
+      done = st.len > 0 and st.toLowerAscii() notin ["scheduled", "queued", "running", "active", "in_progress", "in progress"]
+      if not done:
+        sleep(pollSec * 1000)
 
-  echo ""
-  if st.toLowerAscii() in ["awaiting_user_feedback", "awaiting user feedback"]:
-    let acts = parseOrErr(req("GET", "/sessions/" & id & "/activities?pageSize=30", nil)){"activities"}
-    echo feedbackHint(id, acts)
-    return
-  echo "📦 session " & id & " finished (state: " & st & ")"
-  let fin = parseOrErr(req("GET", "/sessions/" & id, nil))
-  for pr in extractPrs(fin):
-    echo "  PR: " & pr
+    echo ""
+    if st.toLowerAscii() in ["awaiting_user_feedback", "awaiting user feedback"]:
+      let acts = parseOrErr(req("GET", "/sessions/" & id & "/activities?pageSize=30", nil)){"activities"}
+      echo feedbackHint(id, acts)
+      return
+    echo "📦 session " & id & " finished (state: " & st & ")"
+    let fin = parseOrErr(req("GET", "/sessions/" & id, nil))
+    for pr in extractPrs(fin):
+      echo "  PR: " & pr
 
-proc cmdPrs(req: RequestFn, apiSessions: JsonNode) =
-  ## List queued jobs that have a PR, plus any API session with a PR.
-  var seen = initTable[string, bool]()
-  for j in loadQueue():
-    try:
-      let jj = parseOrErr(req("GET", "/sessions/" & j.id, nil))
-      for pr in extractPrs(jj):
+  proc cmdPrs(req: RequestFn, apiSessions: JsonNode) =
+    ## List queued jobs that have a PR, plus any API session with a PR.
+    var seen = initTable[string, bool]()
+    for j in loadQueue():
+      try:
+        let jj = parseOrErr(req("GET", "/sessions/" & j.id, nil))
+        for pr in extractPrs(jj):
+          if pr notin seen:
+            seen[pr] = true
+            echo "  " & stateIcon(jj{"state"}.getStr("")) & " " & j.id &
+                 "  " & shorten(j.prompt) & "  → " & pr
+      except CatchableError:
+        discard
+    # also scan the API's recent sessions so PRs from any source show up
+    for s in apiSessions:
+      if s.kind != JObject: continue
+      for pr in extractPrs(s):
         if pr notin seen:
           seen[pr] = true
-          echo "  " & stateIcon(jj{"state"}.getStr("")) & " " & j.id &
-               "  " & shorten(j.prompt) & "  → " & pr
-    except CatchableError:
-      discard
-  # also scan the API's recent sessions so PRs from any source show up
-  for s in apiSessions:
-    if s.kind != JObject: continue
-    for pr in extractPrs(s):
-      if pr notin seen:
-        seen[pr] = true
-        echo "  " & stateIcon(s{"state"}.getStr("")) & "  " & pr
+          echo "  " & stateIcon(s{"state"}.getStr("")) & "  " & pr
 
-proc cmdSupervise(req: RequestFn, pollSec: int, autoApprove: bool, once: bool) =
-  ## Poll EVERY queued job, dedupe activity per job (watermark), and act:
-  ##   - plan pending + autoApprove -> approve it (so the agent isn't stalled)
-  ##   - plan pending + not          -> print the plan for a human to review
-  ##   - awaiting a question         -> print the agent's question
-  ## Terminates when every job is done or blocked on a human, or on `once`.
-  let jobs = loadQueue()
-  if jobs.len == 0:
-    echo "  queue is empty. spawn jobs first:  jules spawn <repo> \"<prompt>\" [--pr]"
-    quit(0)
+  proc cmdSupervise(req: RequestFn, pollSec: int, autoApprove: bool, once: bool) =
+    ## Poll EVERY queued job, dedupe activity per job (watermark), and act:
+    ##   - plan pending + autoApprove -> approve it (so the agent isn't stalled)
+    ##   - plan pending + not          -> print the plan for a human to review
+    ##   - awaiting a question         -> print the agent's question
+    ## Terminates when every job is done or blocked on a human, or on `once`.
+    let jobs = loadQueue()
+    if jobs.len == 0:
+      echo "  queue is empty. spawn jobs first:  jules spawn <repo> \"<prompt>\" [--pr]"
+      quit(0)
 
-  echo "supervising " & $jobs.len & " job(s)  (Ctrl-C to stop; agents keep going)"
-  # mutable copy we persist on each pass so restarts resume cleanly.
-  var track = jobs
+    echo "supervising " & $jobs.len & " job(s)  (Ctrl-C to stop; agents keep going)"
+    # mutable copy we persist on each pass so restarts resume cleanly.
+    var track = jobs
 
-  # merge helper: on each save, keep any jobs freshly spawned since we loaded
-  # (supervise must not clobber new `spawn` entries with its own snapshot).
-  proc mergeQueue() =
-    var live = loadQueue()
-    # keep jobs already present in `track`; append any newcomer ids
-    var trackIds: seq[string]
-    for t in track: trackIds.add(t.id)
-    for j in live:
-      if j.id notin trackIds:
-        track.add(j)
-    saveQueue(track)
-  while true:
-    for idx in 0 ..< track.len:
-      let id = track[idx].id
-      var sess: JsonNode
-      try:
-        sess = parseOrErr(req("GET", "/sessions/" & id, nil))
-      except CatchableError as e:
-        echo "  ! " & id & " fetch error: " & e.msg
-        continue
-      let st = sess{"state"}.getStr("")
-      let s = st.toLowerAscii()
-      let prevState = track[idx].state
-      track[idx].state = st
+    # merge helper: on each save, keep any jobs freshly spawned since we loaded
+    # (supervise must not clobber new `spawn` entries with its own snapshot).
+    proc mergeQueue() =
+      var live = loadQueue()
+      # keep jobs already present in `track`; append any newcomer ids
+      var trackIds: seq[string]
+      for t in track: trackIds.add(t.id)
+      for j in live:
+        if j.id notin trackIds:
+          track.add(j)
+      saveQueue(track)
+    while true:
+      for idx in 0 ..< track.len:
+        let id = track[idx].id
+        var sess: JsonNode
+        try:
+          sess = parseOrErr(req("GET", "/sessions/" & id, nil))
+        except CatchableError as e:
+          echo "  ! " & id & " fetch error: " & e.msg
+          continue
+        let st = sess{"state"}.getStr("")
+        let s = st.toLowerAscii()
+        let prevState = track[idx].state
+        track[idx].state = st
 
-      # completed -> note the PR, emit once
-      if s in ["completed", "done"]:
-        if track[idx].pr.len == 0:
-          let prs = extractPrs(sess)
-          if prs.len > 0:
-            track[idx].pr = prs[0]
-            echo "✅  " & id & " COMPLETED  →  " & prs[0]
-          else:
-            echo "✅  " & id & " COMPLETED (no PR)"
-            track[idx].pr = "-"
-        continue
-      if s in ["failed", "error"]:
-        if track[idx].pr.len == 0:   # guard against repeat print
-          echo "❌  " & id & " FAILED"
-          track[idx].pr = "-"  # mark as reported
-        continue
-      if s in ["cancelled", "archived"]:
-        continue
-
-      # fetch activities once (state differs per branch)
-      let acts = parseOrErr(req("GET", "/sessions/" & id & "/activities?pageSize=40", nil)){"activities"}
-      let latest = lastActivityTime(acts)
-      track[idx].lastSeen = latest
-
-      # blocked on a human?
-      if s in ["awaiting_user_feedback", "awaiting user feedback"]:
-        if planNeedsApproval(acts):
-          if autoApprove:
-            discard parseOrErr(req("POST", "/sessions/" & id & ":approvePlan", nil))
-            echo "👍  " & id & " approved plan (auto)"
-          elif not track[idx].blocked:
-            echo "📋  " & id & " needs approval. Plan:"
-            echo planText(acts)
-            echo "      jules approve " & id
-            track[idx].blocked = true
-        else:
-          if not track[idx].blocked:
-            let q = lastAgentMessage(acts)
-            if q.len == 0:
-              echo "💬  " & id & " needs your input somewhere."
+        # completed -> note the PR, emit once
+        if s in ["completed", "done"]:
+          if track[idx].pr.len == 0:
+            let prs = extractPrs(sess)
+            if prs.len > 0:
+              track[idx].pr = prs[0]
+              echo "✅  " & id & " COMPLETED  →  " & prs[0]
             else:
-              echo "💬  " & id & " asks:"
-              echo "      " & shorten(q, 140)
-            echo "      jules send " & id & " \"<answer>\""
-            track[idx].blocked = true
-        continue
+              echo "✅  " & id & " COMPLETED (no PR)"
+              track[idx].pr = "-"
+          continue
+        if s in ["failed", "error"]:
+          if track[idx].pr.len == 0:   # guard against repeat print
+            echo "❌  " & id & " FAILED"
+            track[idx].pr = "-"  # mark as reported
+          continue
+        if s in ["cancelled", "archived"]:
+          continue
 
-      # still active -> rearm blocked flag (it resumed); report state changes
-      track[idx].blocked = false
-      if prevState != st:
-        echo "▶  " & id & " " & shorten(track[idx].prompt, 40) &
-             "  (" & (if st.len > 0: st else: "running") & ")"
+        # fetch activities once (state differs per branch)
+        let acts = parseOrErr(req("GET", "/sessions/" & id & "/activities?pageSize=40", nil)){"activities"}
+        let latest = lastActivityTime(acts)
+        track[idx].lastSeen = latest
 
-    mergeQueue()
-    if once: break
+        # blocked on a human?
+        if s in ["awaiting_user_feedback", "awaiting user feedback"]:
+          if planNeedsApproval(acts):
+            if autoApprove:
+              discard parseOrErr(req("POST", "/sessions/" & id & ":approvePlan", nil))
+              echo "👍  " & id & " approved plan (auto)"
+            elif not track[idx].blocked:
+              echo "📋  " & id & " needs approval. Plan:"
+              echo planText(acts)
+              echo "      jules approve " & id
+              track[idx].blocked = true
+          else:
+            if not track[idx].blocked:
+              let q = lastAgentMessage(acts)
+              if q.len == 0:
+                echo "💬  " & id & " needs your input somewhere."
+              else:
+                echo "💬  " & id & " asks:"
+                echo "      " & shorten(q, 140)
+              echo "      jules send " & id & " \"<answer>\""
+              track[idx].blocked = true
+          continue
 
-    # stop when no job is still active (scheduled/queued/running/in_progress)
-    var anyActive = false
+        # still active -> rearm blocked flag (it resumed); report state changes
+        track[idx].blocked = false
+        if prevState != st:
+          echo "▶  " & id & " " & shorten(track[idx].prompt, 40) &
+               "  (" & (if st.len > 0: st else: "running") & ")"
+
+      mergeQueue()
+      if once: break
+
+      # stop when no job is still active (scheduled/queued/running/in_progress)
+      var anyActive = false
+      for jj in track:
+        if isActiveState(jj.state): anyActive = true
+      if not anyActive: break
+      sleep(pollSec * 1000)
+
+    echo ""
+    echo "done."
+    # summary of blocked jobs needing a human
+    var blocked: seq[QueuedJob]
     for jj in track:
-      if isActiveState(jj.state): anyActive = true
-    if not anyActive: break
-    sleep(pollSec * 1000)
+      if jj.blocked: blocked.add(jj)
+    if blocked.len > 0:
+      echo "still needs a human:"
+      for b in blocked:
+        echo "  💬 " & b.id & "  " & shorten(b.prompt, 50)
 
-  echo ""
-  echo "done."
-  # summary of blocked jobs needing a human
-  var blocked: seq[QueuedJob]
-  for jj in track:
-    if jj.blocked: blocked.add(jj)
-  if blocked.len > 0:
-    echo "still needs a human:"
-    for b in blocked:
-      echo "  💬 " & b.id & "  " & shorten(b.prompt, 50)
+  proc cmdPrune(allBad: bool) =
+    ## Drop jobs from the local queue we no longer want to supervise. `--all`
+    ## clears everything; otherwise drops jobs whose last known state is
+    ## terminal (or paused/garbled). API sessions are left untouched.
+    var jobs = loadQueue()
+    var keep: seq[QueuedJob]
+    var dropped = 0
+    for j in jobs:
+      let s = j.state.toLowerAscii()
+      if allBad or (j.state.len > 0 and (s in TerminalStates or s == "paused")):
+        inc dropped
+        continue
+      keep.add(j)
+    saveQueue(keep)
+    echo "pruned " & $dropped & " job(s); " & $keep.len & " remain."
 
-proc cmdPrune(allBad: bool) =
-  ## Drop jobs from the local queue we no longer want to supervise. `--all`
-  ## clears everything; otherwise drops jobs whose last known state is
-  ## terminal (or paused/garbled). API sessions are left untouched.
-  var jobs = loadQueue()
-  var keep: seq[QueuedJob]
-  var dropped = 0
-  for j in jobs:
-    let s = j.state.toLowerAscii()
-    if allBad or (j.state.len > 0 and (s in TerminalStates or s == "paused")):
-      inc dropped
-      continue
-    keep.add(j)
-  saveQueue(keep)
-  echo "pruned " & $dropped & " job(s); " & $keep.len & " remain."
-
-
-# ---------------------------------------------------------------------------
-# CLI
-# ---------------------------------------------------------------------------
-const Help = """
+  const Help = """
 jules — spawn and watch Jules coding agents.
 
 Usage:
@@ -664,135 +662,133 @@ Usage:
 The API key comes from $JULES_API_KEY or .env (JULES_API_KEY=...) and is
 never printed. `spawn` records the job in ./.jules.json.
 """
+  proc main() =
+    if paramCount() == 0:
+      echo Help
+      quit(0)
+    let cmd = paramStr(1)
+    if cmd in ["help", "--help", "-h"]:
+      echo Help
+      quit(0)
 
-proc main() =
-  if paramCount() == 0:
-    echo Help
-    quit(0)
-  let cmd = paramStr(1)
-  if cmd in ["help", "--help", "-h"]:
-    echo Help
-    quit(0)
-
-  let key = resolveKey()
-  if key.len == 0:
-    stderr.writeLine("ERROR: JULES_API_KEY not found. Set it in .env or export it.")
-    quit(1)
-  let req = realRequest(key)
-  let masked = key[0 ..< min(4, key.len)] & "…" & key[max(0, key.len-4) .. ^1]
-
-  case cmd
-  of "check":
-    cmdCheck(req, masked)
-  of "spawn":
-    if paramCount() < 3:
-      echo "usage: jules spawn <repo> \"<prompt>\" [--pr]"
+    let key = resolveKey()
+    if key.len == 0:
+      stderr.writeLine("ERROR: JULES_API_KEY not found. Set it in .env or export it.")
       quit(1)
-    let repo = paramStr(2)
-    var prompt = ""
-    for i in 3 .. paramCount():
-      if paramStr(i) == "--pr": continue
-      if prompt.len > 0: prompt.add(" ")
-      prompt.add(paramStr(i))
-    var createPr = false
-    for i in 3 .. paramCount():
-      if paramStr(i) == "--pr": createPr = true
-    cmdSpawn(req, repo, prompt, createPr)
-  of "queue":
-    cmdQueue(req)
-  of "status":
-    if paramCount() < 2:
-      echo "usage: jules status <id>"; quit(1)
-    cmdStatus(req, paramStr(2))
-  of "watch":
-    var id = ""
-    var pollSec = 20
-    var i = 2
-    while i <= paramCount():
-      if paramStr(i) == "--interval" and i < paramCount():
-        pollSec = parseInt(paramStr(i+1)); inc i
-      elif not paramStr(i).startsWith("-"):
-        id = paramStr(i)
-      inc i
-    cmdWatch(req, id, pollSec)
-  of "supervise":
-    var pollSec = 30
-    var approve = false
-    var once = false
-    var i = 2
-    while i <= paramCount():
-      if paramStr(i) == "--interval" and i < paramCount():
-        pollSec = parseInt(paramStr(i+1)); inc i
-      elif paramStr(i) == "--approve": approve = true
-      elif paramStr(i) == "--once": once = true
-      inc i
-    cmdSupervise(req, pollSec, approve, once)
-  of "activities":
-    var id = ""
-    var limit = 30
-    var i = 2
-    while i <= paramCount():
-      if paramStr(i) == "--limit" and i < paramCount():
-        limit = parseInt(paramStr(i+1)); inc i
-      else: id = paramStr(i)
-      inc i
-    if id.len == 0:
-      echo "usage: jules activities <id>"; quit(1)
-    cmdActivities(req, id, limit)
-  of "prs":
-    let sessions = parseOrErr(req("GET", "/sessions?pageSize=20", nil)){"sessions"}
-    cmdPrs(req, sessions)
-  of "sessions":
-    let j = parseOrErr(req("GET", "/sessions?pageSize=20", nil))
-    echo sessionTable(j{"sessions"})
-  of "send":
-    if paramCount() < 3:
-      echo "usage: jules send <id> \"<message>\""; quit(1)
-    let id = paramStr(2)
-    var msg = ""
-    for i in 3 .. paramCount():
-      if msg.len > 0: msg.add(" ")
-      msg.add(paramStr(i))
-    let body = parseOrErr(req("POST", "/sessions/" & id & ":sendMessage",
-                              %*{"prompt": msg}))
-    echo "sent. poll with: jules activities " & id
-  of "approve":
-    if paramCount() < 2:
-      echo "usage: jules approve <id>"; quit(1)
-    discard parseOrErr(req("POST", "/sessions/" & paramStr(2) & ":approvePlan", nil))
-    echo "plan approved for " & paramStr(2)
-  of "prune":
-    var allBad = false
-    for i in 2 .. paramCount():
-      if paramStr(i) == "--all": allBad = true
-    cmdPrune(allBad)
-  of "archive-all":
-    var limit = 100
-    var i = 2
-    while i <= paramCount():
-      if paramStr(i) == "--limit" and i < paramCount():
-        limit = parseInt(paramStr(i+1)); inc i
-      inc i
-    var token = ""
-    var archived = 0
-    while true:
-      let pageUrl = "/sessions?pageSize=" & $limit &
-                    (if token.len > 0: "&pageToken=" & token else: "")
-      let page = parseOrErr(req("GET", pageUrl, nil))
-      for s in page{"sessions"}:
-        if s.kind != JObject: continue
-        let sid = s{"id"}.getStr("")
-        if s{"archived"}.getBool(false): continue
-        discard req("POST", "/sessions/" & sid & ":archive", nil)
-        echo "  archived " & sid
-        inc archived
-      token = page{"nextPageToken"}.getStr("")
-      if token.len == 0: break
-    echo "done: " & $archived & " archived"
-  else:
-    echo "unknown command: " & cmd & "\n"
-    echo Help
-    quit(1)
+    let req = realRequest(key)
+    let masked = key[0 ..< min(4, key.len)] & "…" & key[max(0, key.len-4) .. ^1]
 
-when isMainModule:
+    case cmd
+    of "check":
+      cmdCheck(req, masked)
+    of "spawn":
+      if paramCount() < 3:
+        echo "usage: jules spawn <repo> \"<prompt>\" [--pr]"
+        quit(1)
+      let repo = paramStr(2)
+      var prompt = ""
+      for i in 3 .. paramCount():
+        if paramStr(i) == "--pr": continue
+        if prompt.len > 0: prompt.add(" ")
+        prompt.add(paramStr(i))
+      var createPr = false
+      for i in 3 .. paramCount():
+        if paramStr(i) == "--pr": createPr = true
+      cmdSpawn(req, repo, prompt, createPr)
+    of "queue":
+      cmdQueue(req)
+    of "status":
+      if paramCount() < 2:
+        echo "usage: jules status <id>"; quit(1)
+      cmdStatus(req, paramStr(2))
+    of "watch":
+      var id = ""
+      var pollSec = 20
+      var i = 2
+      while i <= paramCount():
+        if paramStr(i) == "--interval" and i < paramCount():
+          pollSec = parseInt(paramStr(i+1)); inc i
+        elif not paramStr(i).startsWith("-"):
+          id = paramStr(i)
+        inc i
+      cmdWatch(req, id, pollSec)
+    of "supervise":
+      var pollSec = 30
+      var approve = false
+      var once = false
+      var i = 2
+      while i <= paramCount():
+        if paramStr(i) == "--interval" and i < paramCount():
+          pollSec = parseInt(paramStr(i+1)); inc i
+        elif paramStr(i) == "--approve": approve = true
+        elif paramStr(i) == "--once": once = true
+        inc i
+      cmdSupervise(req, pollSec, approve, once)
+    of "activities":
+      var id = ""
+      var limit = 30
+      var i = 2
+      while i <= paramCount():
+        if paramStr(i) == "--limit" and i < paramCount():
+          limit = parseInt(paramStr(i+1)); inc i
+        else: id = paramStr(i)
+        inc i
+      if id.len == 0:
+        echo "usage: jules activities <id>"; quit(1)
+      cmdActivities(req, id, limit)
+    of "prs":
+      let sessions = parseOrErr(req("GET", "/sessions?pageSize=20", nil)){"sessions"}
+      cmdPrs(req, sessions)
+    of "sessions":
+      let j = parseOrErr(req("GET", "/sessions?pageSize=20", nil))
+      echo sessionTable(j{"sessions"})
+    of "send":
+      if paramCount() < 3:
+        echo "usage: jules send <id> \"<message>\""; quit(1)
+      let id = paramStr(2)
+      var msg = ""
+      for i in 3 .. paramCount():
+        if msg.len > 0: msg.add(" ")
+        msg.add(paramStr(i))
+      discard parseOrErr(req("POST", "/sessions/" & id & ":sendMessage",
+                             %*{"prompt": msg}))
+      echo "sent. poll with: jules activities " & id
+    of "approve":
+      if paramCount() < 2:
+        echo "usage: jules approve <id>"; quit(1)
+      discard parseOrErr(req("POST", "/sessions/" & paramStr(2) & ":approvePlan", nil))
+      echo "plan approved for " & paramStr(2)
+    of "prune":
+      var allBad = false
+      for i in 2 .. paramCount():
+        if paramStr(i) == "--all": allBad = true
+      cmdPrune(allBad)
+    of "archive-all":
+      var limit = 100
+      var i = 2
+      while i <= paramCount():
+        if paramStr(i) == "--limit" and i < paramCount():
+          limit = parseInt(paramStr(i+1)); inc i
+        inc i
+      var token = ""
+      var archived = 0
+      while true:
+        let pageUrl = "/sessions?pageSize=" & $limit &
+                      (if token.len > 0: "&pageToken=" & token else: "")
+        let page = parseOrErr(req("GET", pageUrl, nil))
+        for s in page{"sessions"}:
+          if s.kind != JObject: continue
+          let sid = s{"id"}.getStr("")
+          if s{"archived"}.getBool(false): continue
+          discard req("POST", "/sessions/" & sid & ":archive", nil)
+          echo "  archived " & sid
+          inc archived
+        token = page{"nextPageToken"}.getStr("")
+        if token.len == 0: break
+      echo "done: " & $archived & " archived"
+    else:
+      echo "unknown command: " & cmd & "\n"
+      echo Help
+      quit(1)
+
   main()
