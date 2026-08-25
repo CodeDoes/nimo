@@ -62,9 +62,10 @@ ln -s /path/to/nimo/bin/nimo ~/.local/bin/nimo   # (make sure ~/.local/bin is on
 
 | Feature | Status | Command |
 |---------|--------|---------|
+| Harness | ✓ | `./bin/nimo harness` |
 | Quantize | ✓ | `nimo quantize` |
 | Generate (CUDA/Vulkan) | ✓ | `nimo generate --backend cuda` |
-| Evals | ✓ (103/103) | `nimo unit` |
+| Evals | ✓ (102/102) | `nimo unit` |
 | Workspace | ✓ | `nimo workspace create/use/list` |
 | Sessions | ✓ | Built into harness |
 | Session Branching | ✓ | `session_branch.*` |
@@ -72,7 +73,7 @@ ln -s /path/to/nimo/bin/nimo ~/.local/bin/nimo   # (make sure ~/.local/bin is on
 | Report | ✓ | `report.*` |
 | System Instructions | ✓ | `system_instructions.*` |
 | State Baking | ✓ | `nimo bake` |
-| Unified Protocol REPL | ✓ (RFC 2110) | `nimo repl` (send/queue/steer, planner, ws, session, story, cuda, state) |
+| Unified Interactive Chat & REPL | ✓ (RFC 2111) | `nimo chat` / `nimo repl` (send/queue/steer, planner, ws, session, story, cuda, state) |
 | Quant Cache | ✓ | Auto via config |
 | State Cache | ✓ | Auto via config |
 | Context+State Cache | ✓ | `context_state_cache.*` |
@@ -89,10 +90,10 @@ ln -s /path/to/nimo/bin/nimo ~/.local/bin/nimo   # (make sure ~/.local/bin is on
 | FIAAS | ✓ | `fiaas.search` |
 | Memory | ✓ | `memory.*` |
 
-## The REPL (RFC 2110)
+## Unified Interactive Chat & REPL (RFC 2111)
 
-`nimo repl` gives you the small deterministic operations the chat composes —
-the two surfaces share the same session / turn machinery.
+`nimo chat` and `nimo repl` give you the small deterministic operations the agent composes —
+the two surfaces share the same session / turn machinery and command DSL (`/send`, `/steer`, `/queue`, `/plan`, etc.).
 
 ```
 nimo repl
@@ -172,7 +173,7 @@ nimo harness
 ./scripts/e2e_demo.sh
 
 # Run evals
-nimo unit  # 103/103 passed
+nimo unit  # 102/102 passed
 
 # Test CUDA
 nimo generate --backend cuda --model models/*.q4k.bin --prompt "Test" --max-length 10

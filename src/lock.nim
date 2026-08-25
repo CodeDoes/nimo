@@ -11,6 +11,8 @@ proc acquireModelLock*(timeoutSec: int = 30): bool =
   let startTime = epochTime()
   
   while true:
+    if epochTime() - startTime > float(timeoutSec):
+      return false
     try:
       if fileExists(lockPath):
         let lockContent = readFile(lockPath).strip()

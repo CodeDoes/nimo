@@ -54,10 +54,6 @@ Example:
   echo "[planner] Status: " & $plan.status
   return 0
 
-proc cmdPlan(rest: seq[string]): int =
-  ## `nimo plan <goal>` — alias for planner (goal-first CLI)
-  return cmdPlanner(rest)
-
 proc cmdDoctor(rest: seq[string]): int =
   ## "nimo doctor" — check environment health
   echo "[doctor] NIMO Environment Health Report"
@@ -265,7 +261,6 @@ Example:
     return (if rest.len > 0: 0 else: 1)
 
   let planPath = rest[0]
-  let resume = "--resume" in rest
 
   if not fileExists(planPath):
     echo "Error: plan not found: " & planPath
@@ -280,10 +275,10 @@ Example:
   var sinkText = ""
   let gen: GenerateFn = proc(prompt: string): string =
     "[stub] " & prompt
-  let result = plan.run(gen, sink = proc(t: string) = sinkText.add(t), maxSteps = 256)
+  let execRes = plan.run(gen, sink = proc(t: string) = sinkText.add(t), maxSteps = 256)
   
-  echo "[run] Completed: " & $result.completed
-  echo "[run] Steps run: " & $result.stepsRun
+  echo "[run] Completed: " & $execRes.completed
+  echo "[run] Steps run: " & $execRes.stepsRun
   if sinkText.len > 0:
     echo "[run] Output:"
     echo sinkText

@@ -13,7 +13,9 @@
 ## time: if a backend/model is usable we get the real model, else a clearly
 ## labeled runtime stub (`[stub] no model`). No `-d:` fork exists.
 
-import std/[os, json]
+import std/[os, strutils]
+when isMainModule:
+  import std/json
 import ./config, ./orchestrator, ./workspace, ./story, ./bootstrap, ./harness
 import ./session_manager
 import ./gpu
@@ -280,27 +282,35 @@ proc cmdStory(ctx: var ReplContext, tokens: seq[string]): int =
   return 0
 
 # ---------------------------------------------------------------------------
-# main
+# Driver procedure (RFC 2111 entry)
 # ---------------------------------------------------------------------------
-when isMainModule:
+proc runReplSession*(args: seq[string] = @[]) =
   var cfg = loadConfig()
-  var i = 1
-  while i <= paramCount():
-    let a = paramStr(i)
-    if a == "--backend" and i < paramCount():
+  var i = 0
+  while i < args.len:
+    let a = args[i]
+    if a == "--backend" and i + 1 < args.len:
       inc i
       try:
-        cfg.backend = parseBackendKind(paramStr(i))
+        cfg.backend = parseBackendKind(args[i])
         cfg.backendSet = true
       except ValueError:
-        echo "Error: unknown backend '" & paramStr(i) & "' (cuda|vulkan)"
+        echo "Error: unknown backend '" & args[i] & "' (cuda|vulkan)"
         quit(1)
     elif a in ["--help", "-h"]:
       cmdHelp()
       quit(0)
+    elif a == "--model" and i + 1 < args.len:
+      inc i
+      cfg.modelPath = args[i]
+    elif a == "--vocab" and i + 1 < args.len:
+      inc i
+      cfg.vocabPath = args[i]
+    elif a.startsWith("--"):
+      discard
     else:
-      echo "unknown option: " & a
-      quit(1)
+      if fileExists(a):
+        cfg.modelPath = a
     inc i
 
   var ctx = ReplContext(cfg: cfg, cwd: getCurrentDir())
@@ -324,36 +334,45 @@ when isMainModule:
     let tokens = tokenize(line)
     if tokens.len == 0: continue
     case tokens[0]
-    of "help", "?":
+    of "help", "?", "/help":
       cmdHelp()
-    of "quit", "exit":
+    of "quit", "exit", "/quit", "/exit":
       echo "bye."
       break
-    of "ws":
+    of "ws", "/ws":
       discard cmdWorkspace(ctx, tokens)
-    of "session":
+    of "session", "/session":
       discard cmdSession(ctx, tokens)
-    of "planner", "plan":
+    of "planner", "plan", "/plan":
       discard cmdPlanner(tokens)
-    of "send", "steer":
+    of "send", "steer", "/send", "/steer":
       if tokens.len < 2: echo "usage: send|steer \"<text>\""
       else: discard replTurn(ctx, tokens[1])
-    of "queue":
+    of "queue", "/queue":
       if tokens.len < 2: echo "usage: queue \"<text>\""
       else:
         ctx.pending.add tokens[1]
         echo "queued (" & $ctx.pending.len & " pending)"
-    of "flush":
+    of "flush", "/flush":
       for p in ctx.pending: discard replTurn(ctx, p)
       ctx.pending = @[]
       echo "(flushed)"
-    of "story":
+    of "story", "/story":
       discard cmdStory(ctx, tokens)
-    of "cuda":
+    of "cuda", "/cuda":
       discard cmdCuda()
-    of "state":
+    of "state", "/state":
       if tokens.len > 1 and tokens[1] == "list": discard cmdStateList(ctx)
       else: echo "usage: state list"
     else:
-      echo "unknown command: " & tokens[0] & " (try `help`)"
+      let msg = line.strip()
+      if not msg.startsWith("/"):
+        discard replTurn(ctx, msg)
+      else:
+        echo "unknown command: " & tokens[0] & " (try `help`)"
   quit(0)
+
+when isMainModule:
+  var args = newSeq[string]()
+  for i in 1 .. paramCount(): args.add(paramStr(i))
+  runReplSession(args)

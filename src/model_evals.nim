@@ -373,7 +373,7 @@ type ScoredRun* = object
   scenarios*: seq[ScenarioRun]
   overall*: float        # mean of all judge scores, 0..10
 
-proc toJson(r: ScoredRun): JsonNode =
+proc toJson*(r: ScoredRun): JsonNode {.used.} =
   var j = newJObject()
   j["type"] = %"judge_eval"
   j["timestamp"] = %r.timestamp
@@ -541,112 +541,112 @@ proc runScoredEval*(cfg: NimoConfig, trials: int = 3,
                      sum(allMetrics) / allMetrics.len.float else: 0.0
   close(gLog)
 
-proc main() =
-  let args = commandLineParams()
-  if args.len == 0:
-    echo "nimo model-eval — Black-box model probes"
-    echo ""
-    echo "Two families:"
-    echo "  * planner compilation (offline, deterministic) — the default"
-    echo "  * scored state_bake   (online, real model) — bake system+user -> generate"
-    echo "    -> score against a rubric; reports CONTINUOUS per-scenario means + overall"
-    echo "    percent. No pass/fail: numbers alone surface degradation. EVALS are"
-    echo "    validated by eye/delta, NOT exact-match unit tests — the model is chaotic."
-    echo ""
-    echo "Usage:"
-    echo "  nimo model-eval                    # planner evals (default 5 trials)"
-    echo "  nimo model-eval --trials 10        # set repeat count per metric"
-    echo "  nimo model-eval --scored           # model-as-judge scored evals (0-10)"
-    echo "  nimo model-eval --scored --seed 42 # fixed seed (reproducible draws)"
-    echo "  nimo model-eval --scored --save results.json"
-    echo "  nimo model-eval --scored --baseline results.json   # delta + DEGRADED flag"
-    quit(0)
-
-  var trials = 5
-  var scored = false
-  var seed: int64 = -1
-  var baseline = ""
-  var saveTo = ""
-  for i, a in args:
-    if a == "--trials" and i + 1 < args.len:
-      try: trials = parseInt(args[i + 1])
-      except ValueError: echo "Error: invalid --trials value"; quit(1)
-    elif a == "--scored":
-      scored = true
-    elif a == "--seed" and i + 1 < args.len:
-      try: seed = parseInt(args[i + 1])
-      except ValueError: echo "Error: invalid --seed value"; quit(1)
-    elif a == "--baseline" and i + 1 < args.len:
-      baseline = args[i + 1]
-    elif a == "--save" and i + 1 < args.len:
-      saveTo = args[i + 1]
-
-  if scored:
-    var cfg = loadConfig()
-    if seed >= 0: cfg.seed = seed
-    let r = runScoredEval(cfg, trials)
-    echo "[model-eval] judge-scored state_bake  (" & r.timestamp & ")"
-    echo "  model=" & r.model & "  seed=" & $r.seed
-    echo "  scores are the MODEL's own 0-10 judgment (repeated asks, averaged)"
-    for s in r.scenarios:
-      echo "  " & s.name & "  (" & s.focus & ")"
-      for m in s.metrics:
-        let spread = if m.scores.len > 1:
-          "  spread ±" & stddev(m.scores).formatFloat(ffDecimal, 1) else: ""
-        echo "      · " & m.name & ": " & m.avg.formatFloat(ffDecimal, 1) &
-             "/10  (" & $m.scores.len & " judge asks)" & spread &
-             (if m.unparsed > 0: "  [" & $m.unparsed & " unparseable]" else: "")
-    echo "  overall: " & r.overall.formatFloat(ffDecimal, 1) & "/10"
-
-    # Auto-append to the eval history so degradation can be tracked over
-    # time, not just against one hand-picked baseline file.
-    let histDir = getCurrentDir() / ".nimo"
-    let histFile = histDir / "model-evals.jsonl"
-    try:
-      createDir(histDir)
-      let f = open(histFile, fmAppend)
-      f.writeLine($toJson(r))
-      f.close()
-      echo "  [history] appended " & histFile
-    except CatchableError:
-      discard
-
-    # Optional baseline: diff this run against a saved one to surface
-    # degradation (continuous delta, no pass/fail gate).
-    if baseline.len > 0:
-      let b = loadScoredRun(baseline)
-      if b.scenarios.len == 0:
-        echo "  [baseline] no data in " & baseline
-      else:
-        echo "  [baseline] diff vs " & baseline & " (" & b.timestamp & ")"
-        for s in r.scenarios:
-          for m in s.metrics:
-            var bm: MetricScore
-            var found = false
-            for bs in b.scenarios:
-              if bs.name == s.name:
-                for mm in bs.metrics:
-                  if mm.name == m.name:
-                    bm = mm
-                    found = true
-                    break
-              if found: break
-            let d = (m.avg - bm.avg)
-            let mark = if d < -0.5: " DEGRADED" elif d > 0.5: " improved" else: ""
-            echo "  " & s.name & " / " & m.name & ": " &
-                 m.avg.formatFloat(ffDecimal, 1) &
-                 "/10 (delta " & d.formatFloat(ffDecimal, 1) & ")" & mark
-        let od = r.overall - b.overall
-        echo "  overall: " & r.overall.formatFloat(ffDecimal, 1) &
-             "/10 (delta " & od.formatFloat(ffDecimal, 1) & ")" &
-             (if od < -0.5: "  DEGRADED" else: "")
-
-    if saveTo.len > 0:
-      writeFile(saveTo, $toJson(r))
-      echo "  [saved] " & saveTo
-    quit(0)
-
-  discard runEval(trials)
-
 when isMainModule:
+  proc main() =
+    let args = commandLineParams()
+    if args.len == 0:
+      echo "nimo model-eval — Black-box model probes"
+      echo ""
+      echo "Two families:"
+      echo "  * planner compilation (offline, deterministic) — the default"
+      echo "  * scored state_bake   (online, real model) — bake system+user -> generate"
+      echo "    -> score against a rubric; reports CONTINUOUS per-scenario means + overall"
+      echo "    percent. No pass/fail: numbers alone surface degradation. EVALS are"
+      echo "    validated by eye/delta, NOT exact-match unit tests — the model is chaotic."
+      echo ""
+      echo "Usage:"
+      echo "  nimo model-eval                    # planner evals (default 5 trials)"
+      echo "  nimo model-eval --trials 10        # set repeat count per metric"
+      echo "  nimo model-eval --scored           # model-as-judge scored evals (0-10)"
+      echo "  nimo model-eval --scored --seed 42 # fixed seed (reproducible draws)"
+      echo "  nimo model-eval --scored --save results.json"
+      echo "  nimo model-eval --scored --baseline results.json   # delta + DEGRADED flag"
+      quit(0)
+
+    var trials = 5
+    var scored = false
+    var seed: int64 = -1
+    var baseline = ""
+    var saveTo = ""
+    for i, a in args:
+      if a == "--trials" and i + 1 < args.len:
+        try: trials = parseInt(args[i + 1])
+        except ValueError: echo "Error: invalid --trials value"; quit(1)
+      elif a == "--scored":
+        scored = true
+      elif a == "--seed" and i + 1 < args.len:
+        try: seed = parseInt(args[i + 1])
+        except ValueError: echo "Error: invalid --seed value"; quit(1)
+      elif a == "--baseline" and i + 1 < args.len:
+        baseline = args[i + 1]
+      elif a == "--save" and i + 1 < args.len:
+        saveTo = args[i + 1]
+
+    if scored:
+      var cfg = loadConfig()
+      if seed >= 0: cfg.seed = seed
+      let r = runScoredEval(cfg, trials)
+      echo "[model-eval] judge-scored state_bake  (" & r.timestamp & ")"
+      echo "  model=" & r.model & "  seed=" & $r.seed
+      echo "  scores are the MODEL's own 0-10 judgment (repeated asks, averaged)"
+      for s in r.scenarios:
+        echo "  " & s.name & "  (" & s.focus & ")"
+        for m in s.metrics:
+          let spread = if m.scores.len > 1:
+            "  spread ±" & stddev(m.scores).formatFloat(ffDecimal, 1) else: ""
+          echo "      · " & m.name & ": " & m.avg.formatFloat(ffDecimal, 1) &
+               "/10  (" & $m.scores.len & " judge asks)" & spread &
+               (if m.unparsed > 0: "  [" & $m.unparsed & " unparseable]" else: "")
+      echo "  overall: " & r.overall.formatFloat(ffDecimal, 1) & "/10"
+
+      # Auto-append to the eval history so degradation can be tracked over
+      # time, not just against one hand-picked baseline file.
+      let histDir = getCurrentDir() / ".nimo"
+      let histFile = histDir / "model-evals.jsonl"
+      try:
+        createDir(histDir)
+        let f = open(histFile, fmAppend)
+        f.writeLine($toJson(r))
+        f.close()
+        echo "  [history] appended " & histFile
+      except CatchableError:
+        discard
+
+      # Optional baseline: diff this run against a saved one to surface
+      # degradation (continuous delta, no pass/fail gate).
+      if baseline.len > 0:
+        let b = loadScoredRun(baseline)
+        if b.scenarios.len == 0:
+          echo "  [baseline] no data in " & baseline
+        else:
+          echo "  [baseline] diff vs " & baseline & " (" & b.timestamp & ")"
+          for s in r.scenarios:
+            for m in s.metrics:
+              var bm: MetricScore
+              var found = false
+              for bs in b.scenarios:
+                if bs.name == s.name:
+                  for mm in bs.metrics:
+                    if mm.name == m.name:
+                      bm = mm
+                      found = true
+                      break
+                if found: break
+              let d = (m.avg - bm.avg)
+              let mark = if d < -0.5: " DEGRADED" elif d > 0.5: " improved" else: ""
+              echo "  " & s.name & " / " & m.name & ": " &
+                   m.avg.formatFloat(ffDecimal, 1) &
+                   "/10 (delta " & d.formatFloat(ffDecimal, 1) & ")" & mark
+          let od = r.overall - b.overall
+          echo "  overall: " & r.overall.formatFloat(ffDecimal, 1) &
+               "/10 (delta " & od.formatFloat(ffDecimal, 1) & ")" &
+               (if od < -0.5: "  DEGRADED" else: "")
+
+      if saveTo.len > 0:
+        writeFile(saveTo, $toJson(r))
+        echo "  [saved] " & saveTo
+      quit(0)
+
+    discard runEval(trials)
+
   main()
