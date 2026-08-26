@@ -2,7 +2,7 @@
 ## Usage: nimo chat --backend cuda --model <path> [--device gpu-0]
 
 import std/[os, strutils, strformat, options]
-import cli, ./session_manager, ./config, ./rwkv, ./logger
+import cli, ./config, ./rwkv, ./logger, ./repl
 
 type
   ChatOpts = object
@@ -134,39 +134,8 @@ proc main() =
     echo "  --lib <path to librwkv.so>"
     quit(1)
 
-  var s = newSession(".")
-  s.initModel(modelPath, cfg.vocabPath, backend.defaultGpuLayers,
-              cfg.systemPrompt, cfg.stateCacheDir, cfg.bakeContext)
-
-  while true:
-    stdout.write("> ")
-    stdout.flushFile()
-    var inputLine: string
-    try:
-      inputLine = readLine(stdin)
-    except IOError, EOFError:
-      printWarn "\nGoodbye!"
-      break
-
-    inputLine = inputLine.strip()
-    if inputLine.len == 0: continue
-
-    if inputLine == "/quit" or inputLine == "/exit":
-      printWarn "Goodbye!"
-      break
-    elif inputLine == "/reset":
-      s = newSession(".")
-      s.initModel(modelPath, cfg.vocabPath, backend.defaultGpuLayers,
-                  cfg.systemPrompt, cfg.stateCacheDir, cfg.bakeContext)
-      continue
-
-    stdout.write("Bot: ")
-    stdout.flushFile()
-    let reply = s.generateTurnStream(inputLine, proc(token: string) =
-      if token != "\x00":
-        stdout.write(token)
-        stdout.flushFile())
-    echo ""
+  # RFC 2111: Chat entry point delegates directly to the unified command-aware REPL driver
+  runReplSession(cfg)
 
 when isMainModule:
   main()

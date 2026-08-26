@@ -1,5 +1,5 @@
 import std/[os, strutils, osproc, times]
-import ./config, ./workspace, ./story, ./bootstrap, ./orchestrator, ./program, ./engine
+import ./config, ./workspace, ./story, ./bootstrap, ./orchestrator, ./program, ./engine, ./session_manager
 import std/[dynlib]
 import ./gpu
 
@@ -275,18 +275,38 @@ Example:
   echo "[run] Plan: " & plan.id
   echo "[run] Goal: " & plan.goal
   echo "[run] Steps: " & $plan.steps.len
-  
-  # Execute plan with stub generator (model integration TODO)
+
+  let cfg = loadConfig()
+  let bs = bootstrapSession(cfg, getCurrentDir())
+  for line in bs.lines: echo line
+  if not bs.ok: return 1
+
+  var s = bs.session
+  let temp = cfg.temperature
+  let topP = cfg.topP
+  let maxT = cfg.maxTokens
   var sinkText = ""
-  let gen: GenerateFn = proc(prompt: string): string =
-    "[stub] " & prompt
-  let result = plan.run(gen, sink = proc(t: string) = sinkText.add(t), maxSteps = 256)
-  
-  echo "[run] Completed: " & $result.completed
-  echo "[run] Steps run: " & $result.stepsRun
-  if sinkText.len > 0:
-    echo "[run] Output:"
-    echo sinkText
+
+  let genFn: GenerateFn = if bs.generate != nil:
+    bs.generate
+  else:
+    proc(prompt: string): string =
+      s.generateTurnStream(prompt, proc(t: string) =
+        stdout.write(t)
+        stdout.flushFile()
+        sinkText.add(t),
+        nil, temp, topP, maxT)
+
+  let runRes = plan.run(genFn, sink = proc(t: string) =
+    if bs.generate != nil:
+      stdout.write(t)
+      stdout.flushFile()
+      sinkText.add(t),
+    maxSteps = 256)
+
+  echo ""
+  echo "[run] Completed: " & $runRes.completed
+  echo "[run] Steps run: " & $runRes.stepsRun
   return 0
 
 proc cmdNew(rest: seq[string]): int =

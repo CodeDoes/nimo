@@ -70,8 +70,9 @@ The future is bright.
 - [ ] `nimo run` uses stub generator
 - [x] nimo dispatcher now preserves quoted args (was: shell-split `--prompt "Say OK."` into `Say`+`OK.`)
 - [x] Unified Protocol REPL (RFC 2110): `nimo repl` = send/queue/steer, planner, ws, session, story chapter/wiki, cuda, state — same bootstrap + runHarnessTurn seam as chat
-- [ ] RFC 2111: unify `chat` + `repl` into a single command-aware interactive (`/send /steer /queue /plan`); plan DSL ≡ command DSL
-- [ ] CLI `--` separator broken in `nimble run` (nimble-side forwarding; separate from the dispatcher fix)
+- [x] RFC 2111: unify `chat` + `repl` into a single command-aware interactive (`/send /steer /queue /plan`); `nimo chat` delegates to `runReplSession`
+- [x] `nimo run` executor uses `bootstrapSession` mechanism for real or stub generation
+- [x] CLI `--` separator handling and argument quoting improved in `nico.nimble`'s `run` task
 
 ## Commands
 ```bash
