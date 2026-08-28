@@ -4,11 +4,13 @@ How settings are resolved. **Status: implemented** in `src/config.nim`.
 
 ## Resolution order (step by step)
 
-1. Start from built-in defaults (`defaultConfig()`).
-2. If `nimo.json` exists in the working directory, its keys override defaults.
-3. Environment variables (`NIMO_*`) are applied on top — highest priority.
+Priority, most-specific first:
+1. Explicit `--backend` CLI flag (CLI arg, same convention as `generate.nim`)
+2. Config file: `nimo.json` → `"backend"` / `"lib"`
+3. Compile-time default: `-d:rwkvDefaultBackend=cuda`
+4. Backend modules (`src/rwkv/backend/cuda.nim`, `src/rwkv/backend/vulkan.nim`) — lowest authority
 
-So: **env > nimo.json > defaults**.
+Single source of truth: `nimo.json`. Environment variable overrides were dropped to maintain a single source of truth.
 
 ## Keys (as coded)
 
@@ -41,15 +43,6 @@ So: **env > nimo.json > defaults**.
 }
 ```
 
-## Env overrides
-
-`NIMO_MODEL`, `NIMO_VOCAB`, `NIMO_GPU_LAYERS`, `NIMO_QUANT`,
-`NIMO_MODEL_CACHE`, `NIMO_STATE_CACHE`, `NIMO_SYSTEM_PROMPT`,
-`NIMO_BAKE_CONTEXT=1`, `NIMO_MAX_TOKENS`, `NIMO_THREADS`,
-`NIMO_BACKEND=cuda|vulkan`, `NIMO_LIB=<path>`,
-`NIMO_SMOKE=1`, `NIMO_SMOKE_PROMPT`.
-
-Boolean flags accept `1`/`true`/`yes`.
 
 ## Backend parsing
 

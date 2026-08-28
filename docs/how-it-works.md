@@ -17,25 +17,25 @@ off to the right piece:
 7. `nimo story ...` → handled directly (generate/validate/critique/outline)
 8. `nimo unit` → runs the offline test suite
 
-## Settings: defaults → file → environment
+## Settings: defaults → nimo.json → CLI flags
 
 Every tool needs settings (model path, backend, temperature, cache folders).
 
 1. Start with the built-in defaults (CUDA backend, Q4_K model path, temp 0.7).
-2. If `nimo.json` exists in the working directory, its keys override defaults.
-3. Environment variables (`NIMO_MODEL`, `NIMO_BACKEND`, ...) override the file.
+2. `nimo.json` in the working directory acts as the single source of truth for configuration.
+3. Explicit CLI flags (such as `--backend`) provide explicit overrides.
 
-Highest priority wins. This is why the same binary behaves differently in
-different folders.
+Highest priority wins. This is why the same binary behaves consistently.
 
 ## Choosing a backend (before the model loads)
 
-The model runs on CUDA (NVIDIA GPU), CPU, or Vulkan. The choice happens in one
+The model runs on GPU only (CUDA or Vulkan). The choice happens in one
 place (`selectBackend`):
 
-1. If a `lib` path is set in config, use exactly that library.
-2. Else if a `backend` was set (config file or `--backend` flag), use it.
-3. Else use the compile-time default (CUDA).
+1. Explicit `--backend` CLI flag.
+2. Config file: `nimo.json` → `"backend"` / `"lib"`.
+3. Compile-time default (`-d:rwkvDefaultBackend=cuda`).
+4. Backend modules (`src/rwkv/backend/cuda.nim`, `src/rwkv/backend/vulkan.nim`).
 
 For CUDA specifically, NIMO probes the GPU *first* via the NVIDIA driver
 (`cuInit` + `cuDeviceGetCount`). Three outcomes:
@@ -45,7 +45,7 @@ For CUDA specifically, NIMO probes the GPU *first* via the NVIDIA driver
   print the diagnosis and the fix, then stop (no silent crash).
 - **Unknown** — no NVIDIA driver found → same clean refusal.
 
-CPU and Vulkan skip the probe (they don't depend on the NVIDIA driver).
+Vulkan skips the CUDA driver probe.
 
 ## Loading the model (with caches)
 
