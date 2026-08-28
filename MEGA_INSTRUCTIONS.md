@@ -138,6 +138,6 @@ These are the things you should be working on **right now** unless told otherwis
    - High: `nimo` not in PATH
    - Medium: `--` CLI separator broken
    - Medium: `harness` buried in README
-4. **Keep `devenv shell nimo-unit` green** — every change must pass 103/103 tests.
+4. **Keep `devenv shell nimo-unit` green** — every change must pass 102/102 tests.
 
 When these are done, come back and ask what's next.
