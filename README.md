@@ -58,13 +58,25 @@ ln -s /path/to/nimo/bin/nimo ~/.local/bin/nimo   # (make sure ~/.local/bin is on
 `bin/nimo` is a wrapper that finds the repo, sets the library path, and runs
 `build/nimo`. Verify with: `nimo --help`.
 
+## Interactive Agent Harness (`nimo harness`)
+
+`nimo harness` is NIMO's primary agent loop. It takes natural language goals or user messages, executes planning and tool calls (such as `run_pipeline`), streams progress token by token, and logs conversation history to standard JSONL session trees.
+
+```bash
+# Start the interactive harness agent loop
+nimo harness
+
+# Or pass a single-shot prompt directly
+nimo harness --prompt "write a haiku about artificial intelligence"
+```
+
 ## Features
 
 | Feature | Status | Command |
 |---------|--------|---------|
 | Quantize | ✓ | `nimo quantize` |
 | Generate (CUDA/Vulkan) | ✓ | `nimo generate --backend cuda` |
-| Evals | ✓ (103/103) | `nimo unit` |
+| Evals | ✓ (102/102) | `nimo unit` |
 | Workspace | ✓ | `nimo workspace create/use/list` |
 | Sessions | ✓ | Built into harness |
 | Session Branching | ✓ | `session_branch.*` |
@@ -172,7 +184,7 @@ nimo harness
 ./scripts/e2e_demo.sh
 
 # Run evals
-nimo unit  # 103/103 passed
+nimo unit  # 102/102 passed
 
 # Test CUDA
 nimo generate --backend cuda --model models/*.q4k.bin --prompt "Test" --max-length 10
