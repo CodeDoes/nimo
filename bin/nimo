@@ -5,5 +5,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(dirname "$SCRIPT_DIR")"
 export PATH="$REPO_DIR/build:$PATH"
 export LD_LIBRARY_PATH="$REPO_DIR/rwkv.cpp:$REPO_DIR/rwkv.cpp/ggml/src:${LD_LIBRARY_PATH:-}"
+if [ ! -f "$REPO_DIR/build/nimo" ]; then
+  echo "[nimo] Building nimo binary..." >&2
+  (cd "$REPO_DIR" && nim c --path:src -o:build/nimo src/nimo.nim)
+fi
+
 # Use full path to avoid recursion
 exec "$REPO_DIR/build/nimo" "$@"

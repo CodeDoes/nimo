@@ -178,7 +178,7 @@ make -j$(nproc)
 
 ## Unit Tests
 
-`src/unit.nim` — 103 checks, offline (scripted `genStub`, no model):
+`src/unit.nim` — 102 checks, offline (scripted `genStub`, no model):
 
 1. **Tool calling** — detect `[tool] run_pipeline {...}`, dispatch, feed result back, final answer.
 2. **Loop termination** — max-iteration guard (8); a script that never stops calling

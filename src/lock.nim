@@ -8,7 +8,6 @@ const LockFileName = ".nimo/model.lock"
 proc acquireModelLock*(timeoutSec: int = 30): bool =
   ## Try to acquire the model lock. Returns true if acquired, false if timeout.
   let lockPath = getCurrentDir() / LockFileName
-  let startTime = epochTime()
   
   while true:
     try:
