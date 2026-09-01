@@ -275,18 +275,26 @@ Example:
   echo "[run] Plan: " & plan.id
   echo "[run] Goal: " & plan.goal
   echo "[run] Steps: " & $plan.steps.len
-  
-  # Execute plan with stub generator (model integration TODO)
+
+  let cfg = loadConfig()
+  let bs = bootstrapSession(cfg, getCurrentDir())
+  for line in bs.lines: echo line
+  if not bs.ok: return 1
+
+  var s = bs.session
+  let gen: GenerateFn = if bs.generate != nil: bs.generate else: nil
+  var stream: GenerateStreamFn = nil
+  if bs.generate == nil and s != nil:
+    stream = proc(prompt: string, tokenSink: TokenSink): string =
+      s.generateTurnStream(prompt, tokenSink, nil, cfg.temperature, cfg.topP, cfg.maxTokens)
+
   var sinkText = ""
-  let gen: GenerateFn = proc(prompt: string): string =
-    "[stub] " & prompt
-  let result = plan.run(gen, sink = proc(t: string) = sinkText.add(t), maxSteps = 256)
-  
+  let result = plan.run(gen, sink = proc(t: string) = (stdout.write(t); stdout.flushFile(); sinkText.add(t)),
+                        maxSteps = 256, generateStream = stream)
+
+  echo ""
   echo "[run] Completed: " & $result.completed
   echo "[run] Steps run: " & $result.stepsRun
-  if sinkText.len > 0:
-    echo "[run] Output:"
-    echo sinkText
   return 0
 
 proc cmdNew(rest: seq[string]): int =

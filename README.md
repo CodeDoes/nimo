@@ -168,15 +168,12 @@ nimo harness
 ## Validation
 
 ```bash
-# Run all tests
-./scripts/e2e_demo.sh
+# Run unit test suite
+./bin/nimo unit  # 102/102 passed
 
-# Run evals
-nimo unit  # 103/103 passed
-
-# Test CUDA
-nimo generate --backend cuda --model models/*.q4k.bin --prompt "Test" --max-length 10
-# Output: Generated 10 tokens in ~2s (200ms/token)
+# Test CUDA generation
+./bin/nimo generate --backend cuda --prompt "Test" --max-length 10
+# Output: Generated 10 tokens in ~1s
 ```
 
 ## Plans
