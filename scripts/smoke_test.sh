@@ -13,7 +13,13 @@ cd "$(dirname "$0")/.."
 OUT=/tmp/nimo_smoke_out.txt
 SMOKE_PROMPT="${SMOKE_PROMPT:-Say OK.}"
 SMOKE_TOKENS="${SMOKE_TOKENS:-16}"
-HARNESS="${HARNESS:-$(nimble run harness --dry-run 2>/dev/null | head -1)}"
+if [[ -z "${HARNESS:-}" ]]; then
+  if [[ -f "./build/harness" ]]; then
+    HARNESS="./build/harness"
+  else
+    HARNESS="$(nimble run harness --dry-run 2>/dev/null | grep -v 'Info:' | head -1)"
+  fi
+fi
 
 echo "nimo backend smoke test  $(date -Iseconds)"
 echo "prompt=\"$SMOKE_PROMPT\"  tokencap=$SMOKE_TOKENS  harness=$HARNESS"
