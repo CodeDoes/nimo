@@ -32,6 +32,9 @@ decision; ONE binary everywhere.
 - [x] **Runtime degradation verified**: harness pointed at a config with a missing
       model path prints `[stub] no usable backend+model here` and exits 0
       (simulates no-GPU / jules-CPU / CI) — no hard failure.
+- [x] **Compiler warning & docs cleanup**: eliminated std/sha1 deprecations, default
+      argument value warnings, shadowed result variables, unused imports, and stale
+      CPU backend references in documentation.
 
 ## Next
 - [x] Design RFC 2111 (Unified Chat & the command DSL) — step/turn vocab, send/steer/queue gates, plan DSL = command DSL, single `chat` entry
