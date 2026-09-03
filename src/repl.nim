@@ -13,7 +13,7 @@
 ## time: if a backend/model is usable we get the real model, else a clearly
 ## labeled runtime stub (`[stub] no model`). No `-d:` fork exists.
 
-import std/[os, json]
+import std/[os, json, strutils]
 import ./config, ./orchestrator, ./workspace, ./story, ./bootstrap, ./harness
 import ./session_manager
 import ./gpu
@@ -107,33 +107,33 @@ proc replTurn(ctx: var ReplContext, msg: string): bool =
 # Command handlers (each returns an exit code for the invocation)
 # ---------------------------------------------------------------------------
 proc cmdHelp() =
-  echo """nimo repl — unified protocol REPL
+  echo """nimo repl / chat — unified protocol (RFC 2111)
 
 Converse (active session):
-  send   "<text>"            run one human turn (user -> plan -> tool -> answer)
-  queue  "<text>"            buffer (run later with `flush`)
-  flush                       flush queued messages as consecutive sends
-  steer  "<text>"            a steering/directive turn (same path as send)
+  /send  "<text>"            run one turn (bare text when idle defaults to send)
+  /steer "<text>"            inject directive/steering turn
+  /queue "<text>"            buffer message (run later with /flush)
+  /flush                     flush queued messages as consecutive turns
+  /reset                     reset active session
+  /save  "<path>"            save session to JSONL file
 
 Plan (deterministic, offline):
-  planner "<goal>"           show the plan the orchestrator would build
+  /plan "<goal>"             show the plan the orchestrator would build
 
-Workspace:
-  ws status | ws list | ws new <name> | ws switch <path|name>
-
-Session:
-  session new [path] | session status
+Workspace & Session:
+  /ws status | list | new <name> | switch <path|name>
+  /session new [path] | status
 
 Story:
-  story chapter validate <file>
-  story chapter write <path> -p "<premise>" [--skip-validate]
-  story wiki edit <file> -p "<directive>"
+  /story chapter validate <file>
+  /story chapter write <path> -p "<premise>" [--skip-validate]
+  /story wiki edit <file> -p "<directive>"
 
 Backend / state:
-  cuda status                  GPU probe
-  state list                   show the state cache
+  /cuda status               GPU probe
+  /state list                show state cache
 
-Meta: help | exit | quit
+Meta: /help | /quit
 """
 
 proc cmdWorkspace(ctx: var ReplContext, tokens: seq[string]): int =
@@ -280,8 +280,93 @@ proc cmdStory(ctx: var ReplContext, tokens: seq[string]): int =
   return 0
 
 # ---------------------------------------------------------------------------
-# main
+# Unified REPL Driver (RFC 2111)
 # ---------------------------------------------------------------------------
+proc runReplSession*(cfg: NimoConfig, cwd: string = getCurrentDir()) =
+  var ctx = ReplContext(cfg: cfg, cwd: cwd)
+  let def = getDefaultWorkspace()
+  if def.len > 0 and dirExists(def):
+    ctx.ws = loadWorkspace(def)
+    ctx.hasWs = true
+
+  echo "RWKV Unified Interactive Chat (RFC 2111)"
+  echo "workspace: " & (if ctx.hasWs: ctx.ws.name else: "(none — use /ws new/switch)")
+  echo "Type /help for commands; /quit to exit."
+  echo ""
+
+  while true:
+    stdout.write("> ")
+    stdout.flushFile()
+    var line: string
+    try:
+      line = stdin.readLine()
+    except IOError, EOFError:
+      echo "Goodbye!"
+      break
+    let trimmed = line.strip()
+    if trimmed.len == 0: continue
+
+    let tokens = tokenize(trimmed)
+    if tokens.len == 0: continue
+
+    var cmd = tokens[0].toLowerAscii()
+    if cmd.startsWith("/"):
+      cmd = cmd[1 .. ^1]
+
+    case cmd
+    of "help", "?":
+      cmdHelp()
+    of "quit", "exit":
+      echo "Goodbye!"
+      break
+    of "reset":
+      ctx.session = newSession(ctx.cwd)
+      ctx.hasSession = true
+      echo "[session] reset"
+    of "save":
+      if tokens.len > 1 and ctx.hasSession:
+        ctx.session.saveSession(tokens[1])
+        echo "[session] saved to " & tokens[1]
+      else:
+        echo "usage: /save <path>"
+    of "ws":
+      discard cmdWorkspace(ctx, tokens)
+    of "session":
+      discard cmdSession(ctx, tokens)
+    of "planner", "plan":
+      discard cmdPlanner(tokens)
+    of "send":
+      let msg = if tokens.len > 1: tokens[1 .. ^1].join(" ") else: ""
+      if msg.len == 0: echo "usage: /send <text>"
+      else: discard replTurn(ctx, msg)
+    of "steer":
+      let msg = if tokens.len > 1: tokens[1 .. ^1].join(" ") else: ""
+      if msg.len == 0: echo "usage: /steer <text>"
+      else: discard replTurn(ctx, msg)
+    of "queue":
+      let msg = if tokens.len > 1: tokens[1 .. ^1].join(" ") else: ""
+      if msg.len == 0: echo "usage: /queue <text>"
+      else:
+        ctx.pending.add msg
+        echo "queued (" & $ctx.pending.len & " pending)"
+    of "flush":
+      for p in ctx.pending: discard replTurn(ctx, p)
+      ctx.pending = @[]
+      echo "(flushed)"
+    of "story":
+      discard cmdStory(ctx, tokens)
+    of "cuda":
+      discard cmdCuda()
+    of "state":
+      if tokens.len > 1 and tokens[1] == "list": discard cmdStateList(ctx)
+      else: echo "usage: state list"
+    else:
+      if tokens[0].startsWith("/"):
+        echo "unknown command: " & tokens[0] & " (try `/help`)"
+      else:
+        # Bare line when idle -> default to send
+        discard replTurn(ctx, trimmed)
+
 when isMainModule:
   var cfg = loadConfig()
   var i = 1
@@ -303,57 +388,4 @@ when isMainModule:
       quit(1)
     inc i
 
-  var ctx = ReplContext(cfg: cfg, cwd: getCurrentDir())
-  let def = getDefaultWorkspace()
-  if def.len > 0 and dirExists(def):
-    ctx.ws = loadWorkspace(def)
-    ctx.hasWs = true
-
-  echo "nimo repl — unified protocol   (type `help`; `quit` to exit)"
-  echo "workspace: " & (if ctx.hasWs: ctx.ws.name else: "(none — use ws new/switch)")
-
-  while true:
-    stdout.write("nimo> ")
-    stdout.flushFile()
-    var line: string
-    try:
-      line = stdin.readLine()
-    except EOFError:
-      break
-    if line.len == 0: continue
-    let tokens = tokenize(line)
-    if tokens.len == 0: continue
-    case tokens[0]
-    of "help", "?":
-      cmdHelp()
-    of "quit", "exit":
-      echo "bye."
-      break
-    of "ws":
-      discard cmdWorkspace(ctx, tokens)
-    of "session":
-      discard cmdSession(ctx, tokens)
-    of "planner", "plan":
-      discard cmdPlanner(tokens)
-    of "send", "steer":
-      if tokens.len < 2: echo "usage: send|steer \"<text>\""
-      else: discard replTurn(ctx, tokens[1])
-    of "queue":
-      if tokens.len < 2: echo "usage: queue \"<text>\""
-      else:
-        ctx.pending.add tokens[1]
-        echo "queued (" & $ctx.pending.len & " pending)"
-    of "flush":
-      for p in ctx.pending: discard replTurn(ctx, p)
-      ctx.pending = @[]
-      echo "(flushed)"
-    of "story":
-      discard cmdStory(ctx, tokens)
-    of "cuda":
-      discard cmdCuda()
-    of "state":
-      if tokens.len > 1 and tokens[1] == "list": discard cmdStateList(ctx)
-      else: echo "usage: state list"
-    else:
-      echo "unknown command: " & tokens[0] & " (try `help`)"
-  quit(0)
+  runReplSession(cfg, getCurrentDir())

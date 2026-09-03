@@ -72,7 +72,7 @@ ln -s /path/to/nimo/bin/nimo ~/.local/bin/nimo   # (make sure ~/.local/bin is on
 | Report | ✓ | `report.*` |
 | System Instructions | ✓ | `system_instructions.*` |
 | State Baking | ✓ | `nimo bake` |
-| Unified Protocol REPL | ✓ (RFC 2110) | `nimo repl` (send/queue/steer, planner, ws, session, story, cuda, state) |
+| Unified Chat & REPL DSL | ✓ (RFC 2111) | `nimo chat` / `nimo repl` (/send /steer /queue /plan /ws /session /story /cuda /state) |
 | Quant Cache | ✓ | Auto via config |
 | State Cache | ✓ | Auto via config |
 | Context+State Cache | ✓ | `context_state_cache.*` |
@@ -89,19 +89,19 @@ ln -s /path/to/nimo/bin/nimo ~/.local/bin/nimo   # (make sure ~/.local/bin is on
 | FIAAS | ✓ | `fiaas.search` |
 | Memory | ✓ | `memory.*` |
 
-## The REPL (RFC 2110)
+## Unified Chat & REPL (RFC 2111)
 
-`nimo repl` gives you the small deterministic operations the chat composes —
-the two surfaces share the same session / turn machinery.
+`nimo chat` and `nimo repl` share the exact same command-aware interactive driver.
+Commands use `/`-prefixes or plain natural language turns.
 
 ```
-nimo repl
-nimo> ws new lighthouse-novel
-nimo> session new
-nimo> planner "a story about a lighthouse keeper"
-nimo> send "Open the book. What does the keeper see first?"
-nimo> story chapter validate chapters/ch1.md
-nimo> quit
+nimo chat
+> /ws new lighthouse-novel
+> /session new
+> /plan "a story about a lighthouse keeper"
+> Open the book. What does the keeper see first?
+> /story chapter validate chapters/ch1.md
+> /quit
 ```
 
 Every model-touching command (send/steer, story write, wiki edit) loads the

@@ -14,6 +14,8 @@ when defined(linux):
 import ./config
 import ./rwkv/backend/types, ./rwkv/backend/cuda/cuda_backend, ./rwkv/backend/vulkan/vulkan_backend
 
+{.warning[Effect]: off.}
+
 when defined(linux):
   {.passL: "-lstdc++ -fopenmp -Wl,-rpath,/usr/lib/x86_64-linux-gnu -Wl,-rpath,/run/opengl-driver/lib -Wl,-rpath,$ORIGIN/rwkv.cpp -Wl,-rpath,$ORIGIN/rwkv.cpp/ggml/src -Wl,-rpath,rwkv.cpp -Wl,-rpath,rwkv.cpp/ggml/src".}
 
@@ -217,6 +219,7 @@ proc decodeError*(flags: uint32): string =
   else: detail
 
 proc withSilentBackendInit[T](body: proc (): T): T =
+  {.warning[Effect]: off.}
   ## rwkv.cpp's ggml prints verbose CUDA init chatter (ggml_cuda_init:
   ## GGML_CUDA_FORCE_*…) to stdout/stderr on every model load. That noise is
   ## not useful to a human, so we silence both streams only for the duration of

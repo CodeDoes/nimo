@@ -441,7 +441,7 @@ proc runHarnessCli*(cfg: NimoConfig, cwd: string = ".",
     setForegroundColor(fgDefault)
 
 ## ---- CLI entry point (main) ----
-proc main() =
+proc main() {.used.} =
   # The harness owns ONLY its own arg parse + bootstrapSession + run loop (the
   # engine chat for this session), per Phase 0 item 4. It no longer re-dispatches
   # generate/bake via execCmd — those are separate binaries with their own

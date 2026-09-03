@@ -75,22 +75,22 @@ proc newPlan*(goal: string): Plan =
   result.status = psRunning
   result.timestamp = nowStamp()
 
-proc extractStep*(name, source: string, filter="", forWhom=""): Step =
+proc extractStep*(name: string; source: string; filter = ""; forWhom = ""): Step =
   Step(kind: skExtract, name: name, source: source, filter: filter,
        forWhom: forWhom, status: ssPending)
 
-proc summarizeStep*(name: string, input: string, length="brief"): Step =
+proc summarizeStep*(name: string; input: string; length = "brief"): Step =
   Step(kind: skSummarize, name: name, input: input, length: length,
        status: ssPending)
 
-proc generateStep*(name, context: string, skill=""): Step =
+proc generateStep*(name: string; context: string; skill = ""): Step =
   Step(kind: skGenerate, name: name, context: context, skill: skill,
        status: ssPending)
 
 proc validateStep*(name, text: string): Step =
   Step(kind: skValidate, name: name, input: text, status: ssPending)
 
-proc writeStep*(name, path, content=""): Step =
+proc writeStep*(name: string; path: string; content = ""): Step =
   Step(kind: skWrite, name: name, path: path, content: content,
        status: ssPending)
 
