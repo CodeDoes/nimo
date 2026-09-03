@@ -9,7 +9,9 @@
 ## (tokenize + eval) touches the model, and that only happens when a real
 ## model is present (runtime decision — no compile-time fork).
 
-import std/[os, strutils, sha1, algorithm]
+import std/[os, strutils, algorithm]
+{.warning[Deprecated]: off.}
+import std/sha1
 import ../../config, ../../model_cache
 import ../../rwkv, ../../tokenizer, ../../macros
 
