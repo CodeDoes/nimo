@@ -12,16 +12,19 @@ devenv shell
 nimble build
 
 # Run the interactive agent (multi-turn conversation)
-./bin/nimo harness
+nimo harness
 
-# Generate text
-./bin/nimo generate --prompt "Hello"
+# Or run one-shot agent generation
+nimo harness -p "write a short poem about space"
 
-# Health check
-./bin/nimo doctor
+# Single-shot text generation
+nimo generate --backend cuda --prompt "Hello"
 
-# Run tests
-./bin/nimo unit
+# Environment health check
+nimo doctor
+
+# Offline unit tests
+nimo unit
 ```
 
 ### First-time setup
@@ -64,7 +67,8 @@ ln -s /path/to/nimo/bin/nimo ~/.local/bin/nimo   # (make sure ~/.local/bin is on
 |---------|--------|---------|
 | Quantize | ✓ | `nimo quantize` |
 | Generate (CUDA/Vulkan) | ✓ | `nimo generate --backend cuda` |
-| Evals | ✓ (103/103) | `nimo unit` |
+| Harness (Agent) | ✓ | `nimo harness` |
+| Evals | ✓ (102/102) | `nimo unit` |
 | Workspace | ✓ | `nimo workspace create/use/list` |
 | Sessions | ✓ | Built into harness |
 | Session Branching | ✓ | `session_branch.*` |

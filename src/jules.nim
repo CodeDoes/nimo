@@ -488,14 +488,14 @@ proc cmdWatch(req: RequestFn, idOrNil: string, pollSec: int) =
 proc cmdPrs(req: RequestFn, apiSessions: JsonNode) =
   ## List queued jobs that have a PR, plus any API session with a PR.
   var seen = initTable[string, bool]()
-  for j in loadQueue():
+  for job in loadQueue():
     try:
-      let jj = parseOrErr(req("GET", "/sessions/" & j.id, nil))
+      let jj = parseOrErr(req("GET", "/sessions/" & job.id, nil))
       for pr in extractPrs(jj):
         if pr notin seen:
           seen[pr] = true
-          echo "  " & stateIcon(jj{"state"}.getStr("")) & " " & j.id &
-               "  " & shorten(j.prompt) & "  → " & pr
+          echo "  " & stateIcon(jj{"state"}.getStr("")) & " " & job.id &
+               "  " & shorten(job.prompt) & "  → " & pr
     except CatchableError:
       discard
   # also scan the API's recent sessions so PRs from any source show up
@@ -753,8 +753,8 @@ proc main() =
     for i in 3 .. paramCount():
       if msg.len > 0: msg.add(" ")
       msg.add(paramStr(i))
-    let body = parseOrErr(req("POST", "/sessions/" & id & ":sendMessage",
-                              %*{"prompt": msg}))
+    discard parseOrErr(req("POST", "/sessions/" & id & ":sendMessage",
+                           %*{"prompt": msg}))
     echo "sent. poll with: jules activities " & id
   of "approve":
     if paramCount() < 2:
