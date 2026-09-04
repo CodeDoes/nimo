@@ -21,6 +21,16 @@ proc joinQuoted(binary: string, args: seq[string]): string =
   for a in args:
     result.add " " & quoteShell(a)
 
+proc ensureBinary(binaryPath: string, srcFile: string) =
+  if not fileExists(binaryPath):
+    let dir = parentDir(binaryPath)
+    if dir.len > 0: createDir(dir)
+    echo "[nimo] Building missing binary " & extractFilename(binaryPath) & "..."
+    let compileCmd = "nim c --path:src -o:" & binaryPath & " " & srcFile
+    if execCmd(compileCmd) != 0:
+      echo "Error: failed to build " & binaryPath
+      quit(1)
+
 proc cmdPlanner(rest: seq[string]): int =
   ## `nimo planner "<goal>"` — compile a natural-language goal into a plan
   ## and show the steps. Deterministic, no model needed.
@@ -324,7 +334,11 @@ Example:
 
 
 proc main() =
-  let args = commandLineParams()
+  var rawArgs = commandLineParams()
+  if rawArgs.len > 0 and rawArgs[0] == "--":
+    rawArgs = rawArgs[1 ..< rawArgs.len]
+  let args = rawArgs
+
   if args.len == 0:
     echo """nimo -- RWKV inference CLI
 
@@ -398,22 +412,27 @@ Usage:
   case cmd
   of "generate":
     let binary = baseDir / "generate"
+    ensureBinary(binary, "src/generate.nim")
     var cmdLine = joinQuoted(binary, rest)
     if execCmd(cmdLine) != 0: quit(1)
   of "quantize":
     let binary = baseDir / "quantize"
+    ensureBinary(binary, "src/quantize.nim")
     var cmdLine = joinQuoted(binary, rest)
     if execCmd(cmdLine) != 0: quit(1)
   of "harness":
     let binary = baseDir / "harness"
+    ensureBinary(binary, "src/harness.nim")
     var cmdLine = joinQuoted(binary, rest)
     if execCmd(cmdLine) != 0: quit(1)
   of "chat":
     let binary = baseDir / "chat"
+    ensureBinary(binary, "src/chat.nim")
     var cmdLine = joinQuoted(binary, rest)
     if execCmd(cmdLine) != 0: quit(1)
   of "bake":
     let binary = baseDir / "bake_state"
+    ensureBinary(binary, "src/bake_state.nim")
     var cmdLine = joinQuoted(binary, rest)
     if execCmd(cmdLine) != 0: quit(1)
   of "planner", "plan":
@@ -428,24 +447,19 @@ Usage:
     quit(cmdStory(rest))
   of "repl":
     let binary = baseDir / "repl"
+    ensureBinary(binary, "src/repl.nim")
     var cmdLine = joinQuoted(binary, rest)
     if execCmd(cmdLine) != 0: quit(1)
   of "unit", "eval":
     let binary = baseDir / "unit"
-    if fileExists(binary):
-      quit(execCmd(binary))
-    else:
-      echo "Error: unit binary not found. Run 'nimble build' first."
-      quit(1)
+    ensureBinary(binary, "src/unit.nim")
+    quit(execCmd(binary))
   of "doctor":
     quit(cmdDoctor(rest))
   of "model-eval":
     let binary = baseDir / "model_evals"
-    if fileExists(binary):
-      quit(execCmd(binary))
-    else:
-      echo "Error: model_evals binary not found. Run 'nimble build' first."
-      quit(1)
+    ensureBinary(binary, "src/model_evals.nim")
+    quit(execCmd(binary))
   else:
     echo "Error: unknown command '" & cmd & "'"
     echo "Run 'nimo' without arguments for help."

@@ -9,14 +9,21 @@ devenv shell
 
 ## Commands (via devenv)
 
-### Interactive Agent
+### Interactive Agent (Harness)
 ```bash
+# Run interactive agent session
+nimo harness
+
+# Or via devenv shortcut
 devenv shell nimo-harness
 ```
 
 ### Generate Text
 ```bash
-devenv shell nimo-generate -- --prompt "Hello" --max-length 10
+nimo generate --backend cuda --prompt "Hello" --max-length 10
+
+# Or via nimble/devenv with -- separator
+nimble run nimo -- generate --backend cuda --prompt "Hello" --max-length 10
 ```
 
 ### Health Check
