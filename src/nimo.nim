@@ -1,5 +1,5 @@
 import std/[os, strutils, osproc, times]
-import ./config, ./workspace, ./story, ./bootstrap, ./orchestrator, ./program, ./engine
+import ./config, ./workspace, ./story, ./bootstrap, ./orchestrator, ./program, ./engine, ./session_manager
 import std/[dynlib]
 import ./gpu
 
@@ -275,18 +275,39 @@ Example:
   echo "[run] Plan: " & plan.id
   echo "[run] Goal: " & plan.goal
   echo "[run] Steps: " & $plan.steps.len
-  
-  # Execute plan with stub generator (model integration TODO)
+
+  # Bootstrap session (RFC 3600 / bootstrap integration)
+  let cfg = loadConfig()
+  let bs = bootstrapSession(cfg, getCurrentDir())
+  for line in bs.lines: echo line
+  if not bs.ok: return 1
+
   var sinkText = ""
-  let gen: GenerateFn = proc(prompt: string): string =
-    "[stub] " & prompt
-  let result = plan.run(gen, sink = proc(t: string) = sinkText.add(t), maxSteps = 256)
-  
-  echo "[run] Completed: " & $result.completed
-  echo "[run] Steps run: " & $result.stepsRun
-  if sinkText.len > 0:
-    echo "[run] Output:"
-    echo sinkText
+  var gen: GenerateFn = nil
+  var genStream: GenerateStreamFn = nil
+
+  if bs.generate != nil:
+    gen = bs.generate
+  elif bs.session.model != nil:
+    var s = bs.session
+    let temp = cfg.temperature
+    let topP = cfg.topP
+    let maxT = cfg.maxTokens
+    genStream = proc(prompt: string, sink: TokenSink): string =
+      s.generateTurnStream(prompt, sink, nil, temp, topP, maxT)
+  else:
+    gen = proc(prompt: string): string = "[stub] " & prompt
+
+  let runRes = plan.run(gen, sink = proc(t: string) =
+    stdout.write(t)
+    stdout.flushFile()
+    sinkText.add(t),
+    maxSteps = 256,
+    generateStream = genStream)
+
+  echo ""
+  echo "[run] Completed: " & $runRes.completed
+  echo "[run] Steps run: " & $runRes.stepsRun
   return 0
 
 proc cmdNew(rest: seq[string]): int =

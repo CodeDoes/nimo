@@ -13,7 +13,7 @@
 ## time: if a backend/model is usable we get the real model, else a clearly
 ## labeled runtime stub (`[stub] no model`). No `-d:` fork exists.
 
-import std/[os, json]
+import std/[os]
 import ./config, ./orchestrator, ./workspace, ./story, ./bootstrap, ./harness
 import ./session_manager
 import ./gpu
@@ -280,36 +280,16 @@ proc cmdStory(ctx: var ReplContext, tokens: seq[string]): int =
   return 0
 
 # ---------------------------------------------------------------------------
-# main
+# Driver / Entry point
 # ---------------------------------------------------------------------------
-when isMainModule:
-  var cfg = loadConfig()
-  var i = 1
-  while i <= paramCount():
-    let a = paramStr(i)
-    if a == "--backend" and i < paramCount():
-      inc i
-      try:
-        cfg.backend = parseBackendKind(paramStr(i))
-        cfg.backendSet = true
-      except ValueError:
-        echo "Error: unknown backend '" & paramStr(i) & "' (cuda|vulkan)"
-        quit(1)
-    elif a in ["--help", "-h"]:
-      cmdHelp()
-      quit(0)
-    else:
-      echo "unknown option: " & a
-      quit(1)
-    inc i
-
-  var ctx = ReplContext(cfg: cfg, cwd: getCurrentDir())
+proc runReplSession*(cfg: NimoConfig, cwd: string = getCurrentDir()) =
+  var ctx = ReplContext(cfg: cfg, cwd: cwd)
   let def = getDefaultWorkspace()
   if def.len > 0 and dirExists(def):
     ctx.ws = loadWorkspace(def)
     ctx.hasWs = true
 
-  echo "nimo repl — unified protocol   (type `help`; `quit` to exit)"
+  echo "nimo interactive session — unified protocol   (type `help`; `quit` to exit)"
   echo "workspace: " & (if ctx.hasWs: ctx.ws.name else: "(none — use ws new/switch)")
 
   while true:
@@ -356,4 +336,27 @@ when isMainModule:
       else: echo "usage: state list"
     else:
       echo "unknown command: " & tokens[0] & " (try `help`)"
+
+when isMainModule:
+  var cfg = loadConfig()
+  var i = 1
+  while i <= paramCount():
+    let a = paramStr(i)
+    if a == "--backend" and i < paramCount():
+      inc i
+      try:
+        cfg.backend = parseBackendKind(paramStr(i))
+        cfg.backendSet = true
+      except ValueError:
+        echo "Error: unknown backend '" & paramStr(i) & "' (cuda|vulkan)"
+        quit(1)
+    elif a in ["--help", "-h"]:
+      cmdHelp()
+      quit(0)
+    else:
+      echo "unknown option: " & a
+      quit(1)
+    inc i
+
+  runReplSession(cfg, getCurrentDir())
   quit(0)

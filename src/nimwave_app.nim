@@ -1,9 +1,9 @@
 ## NIMWAVE / ILLWAVE Terminal Dashboard for NIMO (RWKV-7 LLM Inference)
 ## Uses the actual illwave TerminalBuffer API directly.
 
-import std/[os, strutils, strformat, times, random, terminal, unicode]
+import std/[os, strformat, times, terminal, unicode]
 import illwave as iw
-import cli, ./session_manager, ./config, ./tokenizer, ./rwkv, ./logger
+import ./session_manager, ./config, ./tokenizer, ./rwkv, ./logger
 
 # ── Box-drawing character constants ───────────────────────────────────────────
 const
