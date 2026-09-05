@@ -35,7 +35,7 @@ decision; ONE binary everywhere.
 
 ## Next
 - [x] Design RFC 2111 (Unified Chat & the command DSL) — step/turn vocab, send/steer/queue gates, plan DSL = command DSL, single `chat` entry
-- [ ] Implement RFC 2111 (threaded chat, `/send /steer /queue /plan`, fold repl/harness into aliases)
+- [x] Implement RFC 2111 (unified chat + repl command-aware entry via `runReplSession`)
 
 > Tooling: this machine's `grep` floods stderr with `libpcre2 … no version
 > information` noise — use `rg`/`awk` (added to AGENTS.md Conventions).
@@ -67,10 +67,10 @@ The future is bright.
 
 ## Known Issues
 - [x] State cache corruption self-heals (NaN guard re-bakes); capped at 512 MB (was: corrupt across runs, clear manually)
-- [ ] `nimo run` uses stub generator
+- [x] `nimo run` uses `bootstrapSession` runtime model execution with offline stub fallback
 - [x] nimo dispatcher now preserves quoted args (was: shell-split `--prompt "Say OK."` into `Say`+`OK.`)
 - [x] Unified Protocol REPL (RFC 2110): `nimo repl` = send/queue/steer, planner, ws, session, story chapter/wiki, cuda, state — same bootstrap + runHarnessTurn seam as chat
-- [ ] RFC 2111: unify `chat` + `repl` into a single command-aware interactive (`/send /steer /queue /plan`); plan DSL ≡ command DSL
+- [x] RFC 2111: unify `chat` + `repl` into a single command-aware interactive (`/send /steer /queue /plan`); plan DSL ≡ command DSL
 - [ ] CLI `--` separator broken in `nimble run` (nimble-side forwarding; separate from the dispatcher fix)
 
 ## Commands
