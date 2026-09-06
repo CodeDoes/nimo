@@ -298,6 +298,9 @@ when isMainModule:
     elif a in ["--help", "-h"]:
       cmdHelp()
       quit(0)
+    elif a == "--":
+      inc i
+      continue
     else:
       echo "unknown option: " & a
       quit(1)

@@ -92,6 +92,9 @@ Examples:
         opts.prompt.add(" " & args[i])
         inc i
       dec i  # step back one so the outer loop increments correctly
+    elif arg == "--":
+      inc i
+      continue
     elif arg.startsWith("--"):
       echo "Error: unknown option '" & arg & "'"
       quit(1)

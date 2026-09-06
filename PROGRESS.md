@@ -2,12 +2,12 @@
 
 ## Current State
 - **Baseline: `v0.9.0`** — solid working app
-- **Multi-turn**: 3+ turns verified (user remembered, haiku generated)
-- **Tests**: 102/102 unit pass (was 103/103 — the offline-only `ensureQuantized` check was dropped)
-- **L1 CLI (runtime stub)**: 19/19 pass
+- **Multi-turn**: 3+ turns verified (clean stop sequence stripping & state handling)
+- **Tests**: 102/102 unit pass
+- **CLI**: Loose `--` separator handling supported seamlessly across `nimo`, `nimble run`, and subcommands
 - **Backend**: CUDA on RTX 2050 (real) / runtime `[stub]` for no-GPU/CI
 - **Dev workflow**: devenv shell nimo-* commands
-- **UX**: clean startup — no ggml_cuda_init chatter; `nimble build`/`unit`/`doctor` green
+- **UX**: clean startup — no ggml_cuda_init chatter; zero compiler warnings; `nimble build`/`unit`/`doctor` green
 
 ## Done — runtime stub replaces compile-time flags
 Directive complete: no `-d:harnessOffline` anywhere. Real-vs-stub is a **runtime**
@@ -71,7 +71,7 @@ The future is bright.
 - [x] nimo dispatcher now preserves quoted args (was: shell-split `--prompt "Say OK."` into `Say`+`OK.`)
 - [x] Unified Protocol REPL (RFC 2110): `nimo repl` = send/queue/steer, planner, ws, session, story chapter/wiki, cuda, state — same bootstrap + runHarnessTurn seam as chat
 - [ ] RFC 2111: unify `chat` + `repl` into a single command-aware interactive (`/send /steer /queue /plan`); plan DSL ≡ command DSL
-- [ ] CLI `--` separator broken in `nimble run` (nimble-side forwarding; separate from the dispatcher fix)
+- [x] CLI `--` separator handled cleanly in `nimble run` and dispatcher (`nimo -- generate --help`)
 
 ## Commands
 ```bash

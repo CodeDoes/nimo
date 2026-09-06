@@ -489,6 +489,9 @@ proc main() =
       except ValueError:
         echo "Error: invalid --max-tokens value"
         quit(1)
+    elif a == "--":
+      inc i
+      continue
     elif a.startsWith("--"):
       echo "Error: unknown option '" & a & "'"
       quit(1)

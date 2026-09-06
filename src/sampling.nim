@@ -109,6 +109,13 @@ proc endsWithStopSequence*(s: string): bool =
       return true
   return false
 
+proc stripStopSequence*(s: string): string =
+  ## Strips any trailing stop sequence from the string.
+  result = s
+  for stopSeq in StopSequences:
+    if result.endsWith(stopSeq):
+      return result[0 ..< result.len - stopSeq.len].strip()
+
 proc maxStopPrefixLen*(s: string): int =
   ## Returns length of longest suffix of `s` that matches a prefix of any stop sequence.
   result = 0

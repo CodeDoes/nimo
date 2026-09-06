@@ -54,7 +54,7 @@ Example:
   echo "[planner] Status: " & $plan.status
   return 0
 
-proc cmdPlan(rest: seq[string]): int =
+proc cmdPlan(rest: seq[string]): int {.used.} =
   ## `nimo plan <goal>` — alias for planner (goal-first CLI)
   return cmdPlanner(rest)
 
@@ -266,6 +266,7 @@ Example:
 
   let planPath = rest[0]
   let resume = "--resume" in rest
+  discard resume
 
   if not fileExists(planPath):
     echo "Error: plan not found: " & planPath
@@ -280,10 +281,10 @@ Example:
   var sinkText = ""
   let gen: GenerateFn = proc(prompt: string): string =
     "[stub] " & prompt
-  let result = plan.run(gen, sink = proc(t: string) = sinkText.add(t), maxSteps = 256)
+  let runRes = plan.run(gen, sink = proc(t: string) = sinkText.add(t), maxSteps = 256)
   
-  echo "[run] Completed: " & $result.completed
-  echo "[run] Steps run: " & $result.stepsRun
+  echo "[run] Completed: " & $runRes.completed
+  echo "[run] Steps run: " & $runRes.stepsRun
   if sinkText.len > 0:
     echo "[run] Output:"
     echo sinkText
@@ -324,7 +325,15 @@ Example:
 
 
 proc main() =
-  let args = commandLineParams()
+  let rawArgs = commandLineParams()
+  var args: seq[string]
+  var idx = 0
+  while idx < rawArgs.len and rawArgs[idx] == "--":
+    inc idx
+  while idx < rawArgs.len:
+    args.add(rawArgs[idx])
+    inc idx
+
   if args.len == 0:
     echo """nimo -- RWKV inference CLI
 

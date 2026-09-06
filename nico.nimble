@@ -1,3 +1,5 @@
+import std/os
+
 ## Package info
 version       = "0.1.0"
 author        = "Developer"
@@ -99,7 +101,16 @@ task nimo, "Run nimo CLI":
     build_libsTask()
   mkdir "build"
   exec "nim c --path:src -o:build/nimo src/nimo.nim"
-  exec "./build/nimo"
+  var userArgs = ""
+  for i in 1 .. paramCount():
+    let p = paramStr(i)
+    if p == "--": continue
+    if userArgs.len > 0: userArgs.add(" ")
+    userArgs.add(quoteShell(p))
+  if userArgs.len > 0:
+    exec("./build/nimo " & userArgs)
+  else:
+    exec("./build/nimo")
 
 task haiku, "Run haiku demo (observable workflow with real model)":
   if not fileExists("rwkv.cpp/librwkv_cuda.so"):
@@ -148,8 +159,10 @@ task run, "Compile and run a source file (auto-builds if needed)":
   if paramCount() > 1:
     var args = ""
     for i in 2 .. paramCount():
-      if i > 2: args.add(" ")
-      args.add(paramStr(i))
+      let p = paramStr(i)
+      if p == "--": continue
+      if args.len > 0: args.add(" ")
+      args.add(quoteShell(p))
     let runCmd = outPath & " " & args
     exec(runCmd)
   else:
