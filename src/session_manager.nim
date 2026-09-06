@@ -121,9 +121,11 @@ proc generateTurnStream*(s: var Session, userMsg: string, sink: TokenSink = nil,
     validState = s.state
 
   # End-of-turn cleanup
-  let endTokens = s.tok.encode("\n\n")
-  if endTokens.len > 0:
-    discard s.model.evalSequence(endTokens, s.state, s.logits)
+  reply = stripStopSequence(reply)
+  if not reply.endsWith("\n\n"):
+    let endTokens = s.tok.encode("\n\n")
+    if endTokens.len > 0:
+      discard s.model.evalSequence(endTokens, s.state, s.logits)
 
   return reply.strip()
 

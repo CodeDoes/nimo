@@ -66,6 +66,9 @@ Examples:
     elif arg == "--lib" and i + 1 < args.len:
       inc i
       opts.lib = some(args[i])
+    elif arg == "--":
+      inc i
+      continue
     elif arg.startsWith("--"):
       echo "Error: unknown option '" & arg & "'"
       quit(1)
